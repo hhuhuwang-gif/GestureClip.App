@@ -32,6 +32,33 @@ public sealed class WindowsStartupServiceTests
     }
 
     [Fact]
+    public void IsEnabled_ignores_arguments_after_the_executable_path()
+    {
+        var registry = new FakeStartupRegistry
+        {
+            Value = "\"C:\\GestureClip\\GestureClip.exe\" --minimized"
+        };
+        var service = new WindowsStartupService(registry, @"C:\GestureClip\GestureClip.exe");
+
+        Assert.True(service.IsEnabled());
+    }
+
+    [Fact]
+    public void Enable_replaces_a_stale_startup_executable()
+    {
+        var registry = new FakeStartupRegistry
+        {
+            Value = "\"C:\\Old Install\\GestureClip.exe\""
+        };
+        var service = new WindowsStartupService(registry, @"C:\GestureClip\GestureClip.exe");
+
+        service.Enable();
+
+        Assert.True(service.IsEnabled());
+        Assert.Equal("\"C:\\GestureClip\\GestureClip.exe\"", registry.Value);
+    }
+
+    [Fact]
     public void Enable_throws_for_dotnet_development_host()
     {
         var service = new WindowsStartupService(new FakeStartupRegistry(), @"C:\Program Files\dotnet\dotnet.exe");
@@ -42,6 +69,7 @@ public sealed class WindowsStartupServiceTests
     [Theory]
     [InlineData(@"C:\Program Files\dotnet\dotnet.exe", true)]
     [InlineData(@"C:\repo\GestureClip\src\GestureClip.App\bin\Debug\net8.0-windows\GestureClip.App.exe", true)]
+    [InlineData(@"C:\repo\GestureClip\src\GestureClip.App\bin\Release\net8.0-windows\GestureClip.App.exe", false)]
     [InlineData(@"C:\Program Files\GestureClip\GestureClip.App.exe", false)]
     public void IsDevelopmentRunMode_detects_development_paths(string executablePath, bool expected)
     {
@@ -52,7 +80,7 @@ public sealed class WindowsStartupServiceTests
 
     private sealed class FakeStartupRegistry : IStartupRegistry
     {
-        public string? Value { get; private set; }
+        public string? Value { get; set; }
 
         public string? GetValue(string name) => Value;
 

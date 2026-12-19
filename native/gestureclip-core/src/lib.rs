@@ -3,6 +3,7 @@ mod pinyin_ranges;
 use pinyin_ranges::PINYIN_RANGES;
 
 const MAX_SCAN_CHARS: usize = 2048;
+const MAX_TARGET_LEN: usize = 64;
 
 #[no_mangle]
 pub extern "C" fn gc_pinyin_initials_len(text: *const u16, text_len: usize) -> usize {
@@ -85,24 +86,33 @@ pub extern "C" fn gc_pinyin_matches(
 ) -> u8 {
     let text = unsafe { std::slice::from_raw_parts(text, text_len) };
     let initials = unsafe { std::slice::from_raw_parts(initials, initials_len) };
-    let target: Vec<u8> = initials
-        .iter()
-        .filter(|unit| is_ascii_alphanumeric(**unit))
-        .map(|unit| (*unit as u8).to_ascii_lowercase())
-        .collect();
-    if target.is_empty() {
+    let mut target = [0u8; MAX_TARGET_LEN];
+    let target_len = write_target(initials, &mut target);
+    if target_len == 0 {
         return 0;
     }
 
-    let mut sequence = Vec::with_capacity(text.len().min(MAX_SCAN_CHARS));
+    let target = &target[..target_len];
+    let mut sequence = [0u8; MAX_SCAN_CHARS];
+    let mut matched = 0usize;
     for unit in text.iter().take(MAX_SCAN_CHARS) {
-        if is_ascii_alphanumeric(*unit) {
-            sequence.push((*unit as u8).to_ascii_lowercase());
+        let next = if is_ascii_alphanumeric(*unit) {
+            (*unit as u8).to_ascii_lowercase()
         } else if let Some(initial) = initial_for_code_unit(*unit) {
-            sequence.push(initial);
+            initial
+        } else {
+            continue;
+        };
+
+        sequence[matched] = next;
+        matched += 1;
+        if matched >= target_len {
+            if &sequence[matched - target_len..matched] == target {
+                return 1;
+            }
         }
     }
-    u8::from(sequence.windows(target.len()).any(|window| window == target))
+    0
 }
 
 /// Exposes one generated initial for tests and the C# GetInitial facade.
@@ -113,6 +123,18 @@ pub extern "C" fn gc_pinyin_initial(code_unit: u16) -> u8 {
 
 fn is_ascii_alphanumeric(unit: u16) -> bool {
     unit <= u8::MAX as u16 && (unit as u8).is_ascii_alphanumeric()
+}
+
+fn write_target(initials: &[u16], output: &mut [u8; MAX_TARGET_LEN]) -> usize {
+    let mut written = 0;
+    for unit in initials {
+        if !is_ascii_alphanumeric(*unit) || written == output.len() {
+            continue;
+        }
+        output[written] = (*unit as u8).to_ascii_lowercase();
+        written += 1;
+    }
+    written
 }
 
 fn initial_for_code_unit(unit: u16) -> Option<u8> {

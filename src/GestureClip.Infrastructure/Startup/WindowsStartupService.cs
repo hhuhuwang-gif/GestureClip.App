@@ -23,7 +23,8 @@ public sealed class WindowsStartupService : IStartupService
 
     public bool IsEnabled()
     {
-        return string.Equals(_registry.GetValue(StartupName), GetStartupCommand(), StringComparison.OrdinalIgnoreCase);
+        return TryGetTargetExecutable(_registry.GetValue(StartupName), out var target) &&
+            string.Equals(target, _executablePath, StringComparison.OrdinalIgnoreCase);
     }
 
     public void Enable()
@@ -49,13 +50,37 @@ public sealed class WindowsStartupService : IStartupService
     public bool IsDevelopmentRunMode()
     {
         var fileName = Path.GetFileName(_executablePath);
-        return IsDotNetHost() ||
-            _executablePath.Contains(@"\bin\Debug\", StringComparison.OrdinalIgnoreCase) ||
-            _executablePath.Contains(@"\bin\Release\", StringComparison.OrdinalIgnoreCase);
+        return IsDotNetHost() || _executablePath.Contains(@"\bin\Debug\", StringComparison.OrdinalIgnoreCase);
     }
 
     private bool IsDotNetHost()
     {
         return string.Equals(Path.GetFileName(_executablePath), "dotnet.exe", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool TryGetTargetExecutable(string? command, out string? executablePath)
+    {
+        executablePath = null;
+        if (string.IsNullOrWhiteSpace(command))
+        {
+            return false;
+        }
+
+        var trimmed = command.Trim();
+        if (trimmed.Length >= 2 && trimmed[0] == '"')
+        {
+            var closingQuote = trimmed.IndexOf('"', 1);
+            if (closingQuote <= 1)
+            {
+                return false;
+            }
+
+            executablePath = trimmed[1..closingQuote];
+            return true;
+        }
+
+        var firstSpace = trimmed.IndexOf(' ');
+        executablePath = firstSpace < 0 ? trimmed : trimmed[..firstSpace];
+        return true;
     }
 }

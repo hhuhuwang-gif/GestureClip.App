@@ -16,7 +16,7 @@ public static class PinyinInitialMatcher
     private static readonly ConcurrentDictionary<char, byte> InitialCache = new();
 
     /// <summary>True when the initial-letter sequence of <paramref name="text"/> contains <paramref name="initials"/>.</summary>
-    public static bool Matches(string? text, string? initials)
+    public static unsafe bool Matches(string? text, string? initials)
     {
         if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(initials))
         {
@@ -29,7 +29,11 @@ public static class PinyinInitialMatcher
             return false;
         }
 
-        return BuildInitialSequence(text).Contains(target, StringComparison.Ordinal);
+        fixed (char* textPointer = text)
+        fixed (char* targetPointer = target)
+        {
+            return NativeMethods.Matches(textPointer, text.Length, targetPointer, target.Length) == 1;
+        }
     }
 
     /// <summary>Initial sequence: CJK chars → pinyin initial, ASCII letters/digits → themselves (lowercase).</summary>
@@ -90,5 +94,8 @@ public static class PinyinInitialMatcher
 
         [DllImport(LibraryName, EntryPoint = "gc_pinyin_initial", ExactSpelling = true)]
         internal static extern byte Initial(char codeUnit);
+
+        [DllImport(LibraryName, EntryPoint = "gc_pinyin_matches", ExactSpelling = true)]
+        internal static extern byte Matches(char* text, int textLength, char* initials, int initialsLength);
     }
 }

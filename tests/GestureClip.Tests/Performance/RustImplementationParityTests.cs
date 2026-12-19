@@ -10,6 +10,7 @@ namespace GestureClip.Tests.Performance;
 public sealed class RustImplementationParityTests
 {
     private const int DatasetSize = 20000;
+    private const int Iterations = 5;
     private const int WarmupRounds = 2;
     private const int MeasuredRounds = 5;
     private static readonly string[] Keys = ["wx", "zfb", "nhsj", "hyjy", "qq", "abc"];
@@ -26,8 +27,24 @@ public sealed class RustImplementationParityTests
         var texts = BuildSearchDataset();
         VerifyResults(texts);
 
-        var baseline = Measure(() => Search(texts, LegacyPinyinMatcher.Matches));
-        var optimized = Measure(() => Search(texts, PinyinInitialMatcher.Matches));
+        var baseline = Measure(() =>
+        {
+            var total = 0;
+            for (var iteration = 0; iteration < Iterations; iteration++)
+            {
+                total += Search(texts, LegacyPinyinMatcher.Matches);
+            }
+            return total;
+        });
+        var optimized = Measure(() =>
+        {
+            var total = 0;
+            for (var iteration = 0; iteration < Iterations; iteration++)
+            {
+                total += Search(texts, PinyinInitialMatcher.Matches);
+            }
+            return total;
+        });
 
         Assert.True(baseline.MedianMilliseconds > 0);
         Assert.True(optimized.MedianMilliseconds > 0);

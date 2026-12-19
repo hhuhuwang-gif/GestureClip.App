@@ -36,6 +36,13 @@ public sealed class PinyinInitialMatcherTests
     }
 
     [Fact]
+    public void Matches_ignores_non_ascii_query_characters()
+    {
+        Assert.True(PinyinInitialMatcher.Matches("微信", "w-x!"));
+        Assert.False(PinyinInitialMatcher.Matches("微信", "!!"));
+    }
+
+    [Fact]
     public void Handles_null_and_empty_inputs()
     {
         Assert.False(PinyinInitialMatcher.Matches(null, "wx"));
