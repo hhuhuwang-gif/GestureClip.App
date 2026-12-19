@@ -23,9 +23,9 @@
 <p align="center">
   <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/latest"><strong>⬇ 下载最新版（Latest）</strong></a>
   ·
-  <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.48-beta/GestureClip-v0.6.48-beta-win-x64.zip"><strong>v0.6.48 Beta zip</strong></a>
+  <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.49-beta/GestureClip-v0.6.49-beta-win-x64.zip"><strong>v0.6.49 Beta zip</strong></a>
   ·
-  <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/tag/v0.6.48-beta">Release 说明</a>
+  <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/tag/v0.6.49-beta">Release 说明</a>
   ·
   <a href="CHANGELOG.md">更新日志</a>
 </p>
@@ -37,7 +37,7 @@
 ## 目录
 
 - [30 秒上手](#30-秒上手)
-- [当前版本](#当前版本v0648-beta)
+- [当前版本](#当前版本v0649-beta)
 - [核心功能](#核心功能)
 - [数据与隐私](#数据与隐私)
 - [安装与更新](#安装与更新)
@@ -64,23 +64,23 @@
 
 ---
 
-## 当前版本：v0.6.48 Beta
+## 当前版本：v0.6.49 Beta
 
 | 资源 | 链接 |
 | --- | --- |
 | **推荐下载（Latest）** | [Releases / latest](https://github.com/hhuhuwang-gif/GestureClip.App/releases/latest) |
-| 安装包 | [GestureClip-Setup-v0.6.48-beta-win-x64.zip](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.48-beta/GestureClip-Setup-v0.6.48-beta-win-x64.zip) |
-| 便携包 | [GestureClip-v0.6.48-beta-win-x64.zip](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.48-beta/GestureClip-v0.6.48-beta-win-x64.zip) |
-| 校验文件 | [SHA256SUMS.txt](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.48-beta/SHA256SUMS.txt) |
+| 安装包 | [GestureClip-Setup-v0.6.49-beta-win-x64.zip](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.49-beta/GestureClip-Setup-v0.6.49-beta-win-x64.zip) |
+| 便携包 | [GestureClip-v0.6.49-beta-win-x64.zip](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.49-beta/GestureClip-v0.6.49-beta-win-x64.zip) |
+| 校验文件 | [SHA256SUMS.txt](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.49-beta/SHA256SUMS.txt) |
 | 历史版本 | 旧版在 Releases 里标记为 **Pre-release**，默认请用 Latest |
 
-### 本版亮点（v0.6.48）
+### 本版亮点（v0.6.49）
 
-- **紧凑剪贴板**：窗口默认宽度从 860 缩到 700，首屏能看到更多记录。选中或悬停时显示复制、粘贴、置顶和删除。
-- **更灵敏的录制手势**：快速划动时保留实际采到的拐点，松键时补齐终点。录制指令无需等待浮层关闭。
-- **随时段换色的手势浮层**：显示方向、动作和快捷键，恢复工作时段渐变。应用、窗口与托盘统一使用渐变 G 图标。
+- **Rust 拼音搜索**：首字母匹配改为固定缓冲区单次扫描，消除热路径分配；本机连续两次基准提速约 13.8 倍至 16.1 倍。
+- **克制的界面精修**：设置首页、剪贴板浮层、快捷动作中心和引导页统一颜色、细边与状态反馈。
+- **开机自启修复**：Release 构建不再被误判为开发模式，登记目标准确指向当前 `GestureClip.exe`。
 
-详见 [v0.6.48 Release 说明](docs/github-release-v0.6.48-beta.md)。
+详见 [v0.6.49 Release 说明](docs/github-release-v0.6.49-beta.md)。
 
 ### 延续功能（v0.6.45）
 
@@ -242,7 +242,7 @@ v0.6.37 起历史再复制会统一写成纯文本；也可用「复制为纯文
 可手动到 [Latest](https://github.com/hhuhuwang-gif/GestureClip.App/releases/latest) 下载。
 
 **为什么 GitHub 上还有很多旧版本？**  
-历史包仍保留下载；已标为 Pre-release。日常请只用 **Latest = v0.6.48 Beta**。
+历史包仍保留下载；已标为 Pre-release。日常请只用 **Latest = v0.6.49 Beta**。
 
 ---
 
