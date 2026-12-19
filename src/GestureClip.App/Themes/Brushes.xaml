@@ -126,16 +126,16 @@
         <GradientStop Color="{StaticResource ColorBorderDark}" Offset="1" />
     </LinearGradientBrush>
 
-    <!-- 深色浮层专用受光边：顶部亮、中部偏冷、底部几乎隐没，比均匀描边更有层次 -->
+    <!-- Hairline rim for overlays: a subtle top edge fading into the surface. -->
     <LinearGradientBrush x:Key="BrushCardRimDark" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#70FFFFFF" Offset="0" />
-        <GradientStop Color="#28A8C4E0" Offset="0.45" />
-        <GradientStop Color="#0DFFFFFF" Offset="1" />
+        <GradientStop Color="{StaticResource ColorGlassRimTop}" Offset="0" />
+        <GradientStop Color="{StaticResource ColorBorderLight}" Offset="0.45" />
+        <GradientStop Color="{StaticResource ColorGlassRimBottom}" Offset="1" />
     </LinearGradientBrush>
 
-    <!-- Primary CTA gradient — richer, deeper stops -->
+    <!-- Primary CTA gradient uses the same restrained accent family. -->
     <LinearGradientBrush x:Key="BrushPrimaryGradient" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#6DB3FF" Offset="0" />
+        <GradientStop Color="#3B82F6" Offset="0" />
         <GradientStop Color="#3B82F6" Offset="0.45" />
         <GradientStop Color="#2563EB" Offset="0.78" />
         <GradientStop Color="#1D4ED8" Offset="1" />
@@ -182,7 +182,7 @@
         <GradientStop Color="{StaticResource ColorPrimarySoft}" Offset="1" />
     </LinearGradientBrush>
 
-    <!-- Premium deep card shadow — large blur, very low opacity for Apple-quality depth -->
+    <!-- Low-opacity shadow keeps cards lifted without noisy depth. -->
     <DropShadowEffect x:Key="BrushCardShadowDeep"
                       Color="{StaticResource ColorShadow}"
                       BlurRadius="40"
@@ -191,3 +191,7 @@
                       Opacity="0.04" />
     <SolidColorBrush x:Key="BrushDangerHover" Color="{StaticResource ColorDangerHover}" />
 </ResourceDictionary>
+
+
+
+

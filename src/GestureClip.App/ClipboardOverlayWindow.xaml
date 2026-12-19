@@ -216,7 +216,7 @@
                     <DataTemplate x:Key="ClipboardRowThumbnail">
                         <Border Width="48"
                                 Height="34"
-                                CornerRadius="10"
+                                CornerRadius="8"
                                 BorderBrush="#55111827"
                                 BorderThickness="1.5"
                                 Margin="0,0,10,0"
@@ -303,7 +303,7 @@
                                 Background="{DynamicResource BrushCardElevated}"
                                 BorderBrush="{DynamicResource BrushCardRimDark}"
                                 BorderThickness="1"
-                                CornerRadius="9"
+                                CornerRadius="8"
                                 Padding="7,4"
                                 MinHeight="44"
                                 Margin="0,0,0,3">
@@ -567,7 +567,7 @@
                         VerticalAlignment="Top"
                         Margin="0,16,0,0"
                         Padding="14,8"
-                        CornerRadius="14"
+                        CornerRadius="12"
                         Background="{DynamicResource BrushGlassStrong}"
                         BorderBrush="{DynamicResource BrushCardRimDark}"
                         BorderThickness="1"
@@ -621,8 +621,8 @@
 
             <!-- 快捷键速查浮层 -->
             <Border Grid.RowSpan="5"
-                    Background="#66000000"
-                    CornerRadius="20"
+                    Background="#B3000000"
+                    CornerRadius="16"
                     MouseLeftButtonDown="ShortcutHelpBackdrop_MouseLeftButtonDown">
                 <Border.Style>
                     <Style TargetType="Border">
@@ -638,7 +638,7 @@
                         MaxHeight="520"
                         Margin="24"
                         Padding="20"
-                        CornerRadius="18"
+                        CornerRadius="16"
                         Background="{DynamicResource BrushOverlayPanel}"
                         BorderBrush="{DynamicResource BrushCardRimDark}"
                         BorderThickness="1"
@@ -673,8 +673,8 @@
 
             <!-- 编辑记录浮层 -->
             <Border Grid.RowSpan="5"
-                    Background="#66000000"
-                    CornerRadius="20">
+                    Background="#B3000000"
+                    CornerRadius="16">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Visibility" Value="Collapsed" />
@@ -688,7 +688,7 @@
                 <Border Width="480"
                         Margin="24"
                         Padding="20"
-                        CornerRadius="18"
+                        CornerRadius="16"
                         Background="{DynamicResource BrushOverlayPanel}"
                         BorderBrush="{DynamicResource BrushCardRimDark}"
                         BorderThickness="1"
@@ -731,8 +731,8 @@
 
             <!-- 二维码浮层 -->
             <Border Grid.RowSpan="5"
-                    Background="#66000000"
-                    CornerRadius="20">
+                    Background="#B3000000"
+                    CornerRadius="16">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Visibility" Value="Collapsed" />
@@ -746,7 +746,7 @@
                 <Border Width="340"
                         Margin="24"
                         Padding="20"
-                        CornerRadius="18"
+                        CornerRadius="16"
                         Background="{DynamicResource BrushOverlayPanel}"
                         BorderBrush="{DynamicResource BrushCardRimDark}"
                         BorderThickness="1"
@@ -781,8 +781,8 @@
 
             <!-- 新建片段浮层 -->
             <Border Grid.RowSpan="5"
-                    Background="#66000000"
-                    CornerRadius="20">
+                    Background="#B3000000"
+                    CornerRadius="16">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Visibility" Value="Collapsed" />
@@ -796,7 +796,7 @@
                 <Border Width="440"
                         Margin="24"
                         Padding="20"
-                        CornerRadius="18"
+                        CornerRadius="16"
                         Background="{DynamicResource BrushOverlayPanel}"
                         BorderBrush="{DynamicResource BrushCardRimDark}"
                         BorderThickness="1"
@@ -839,4 +839,7 @@
         </Grid>
     </Border>
 </Window>
+
+
+
 

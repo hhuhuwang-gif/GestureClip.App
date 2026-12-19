@@ -285,7 +285,7 @@
         <Setter Property="ClipToBounds" Value="True" />
         <Setter Property="Effect">
             <Setter.Value>
-                <DropShadowEffect Color="#0B1B34" BlurRadius="28" ShadowDepth="4" Opacity="0.07" Direction="270" RenderingBias="Performance" />
+                <DropShadowEffect Color="#0B1B34" BlurRadius="18" ShadowDepth="4" Opacity="0.04" Direction="270" RenderingBias="Performance" />
             </Setter.Value>
         </Setter>
         <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -434,7 +434,7 @@
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="Effect">
             <Setter.Value>
-                <DropShadowEffect Color="#000000" BlurRadius="28" ShadowDepth="2" Opacity="0.08" Direction="270" RenderingBias="Quality" />
+                <DropShadowEffect Color="#000000" BlurRadius="18" ShadowDepth="2" Opacity="0.08" Direction="270" RenderingBias="Quality" />
             </Setter.Value>
         </Setter>
     </Style>
@@ -448,7 +448,7 @@
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="Effect">
             <Setter.Value>
-                <DropShadowEffect Color="#000000" BlurRadius="28" ShadowDepth="3" Opacity="0.08" Direction="270" />
+                <DropShadowEffect Color="#000000" BlurRadius="18" ShadowDepth="3" Opacity="0.08" Direction="270" />
             </Setter.Value>
         </Setter>
     </Style>
@@ -486,7 +486,7 @@
                             CornerRadius="20"
                             SnapsToDevicePixels="True">
                         <Border.Effect>
-                            <DropShadowEffect Color="#000000" BlurRadius="24" ShadowDepth="3" Opacity="0.07" Direction="270" />
+                            <DropShadowEffect Color="#000000" BlurRadius="24" ShadowDepth="3" Opacity="0.04" Direction="270" />
                         </Border.Effect>
                         <DockPanel>
                             <ToggleButton x:Name="HeaderSite"
@@ -669,3 +669,6 @@
     </Style>
 
 </ResourceDictionary>
+
+
+
