@@ -1,6 +1,7 @@
 # Build outputs
 bin/
 obj/
+native/gestureclip-core/target/
 
 # Visual Studio / Rider
 .vs/

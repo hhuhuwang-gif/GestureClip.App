@@ -3,6 +3,7 @@
     <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Dapper" Version="2.1.66" />
@@ -14,4 +15,14 @@
     <ProjectReference Include="..\GestureClip.Core\GestureClip.Core.csproj" />
     <ProjectReference Include="..\GestureClip.Infrastructure\GestureClip.Infrastructure.csproj" />
   </ItemGroup>
+  <Target Name="BuildRustCore" BeforeTargets="Build" Condition="'$(Configuration)' == 'Release'">
+    <Exec Command="cargo build --manifest-path &quot;$(MSBuildProjectDirectory)\..\..\native\gestureclip-core\Cargo.toml&quot; --release" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\native\gestureclip-core\target\release\gestureclip_core.dll" DestinationFolder="$(MSBuildProjectDirectory)\..\GestureClip.App\bin\$(Configuration)\net8.0-windows10.0.19041.0" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\native\gestureclip-core\target\release\gestureclip_core.dll" DestinationFolder="$(MSBuildProjectDirectory)\..\..\tests\GestureClip.Tests\bin\$(Configuration)\net8.0-windows10.0.19041.0" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\native\gestureclip-core\target\release\gestureclip_core.dll" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="IncludeRustCoreInPublish" BeforeTargets="Publish" Condition="'$(Configuration)' == 'Release'">
+    <Exec Command="cargo build --manifest-path &quot;$(MSBuildProjectDirectory)\..\..\native\gestureclip-core\Cargo.toml&quot; --release" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\native\gestureclip-core\target\release\gestureclip_core.dll" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+  </Target>
 </Project>
