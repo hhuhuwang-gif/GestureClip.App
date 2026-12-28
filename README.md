@@ -23,9 +23,9 @@
 <p align="center">
   <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/latest"><strong>⬇ 下载最新版（Latest）</strong></a>
   ·
-  <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.51-beta/GestureClip-v0.6.51-beta-win-x64.zip"><strong>v0.6.51 Beta zip</strong></a>
+  <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.52-beta/GestureClip-v0.6.52-beta-win-x64.zip"><strong>v0.6.52 Beta zip</strong></a>
   ·
-  <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/tag/v0.6.51-beta">Release 说明</a>
+  <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/tag/v0.6.52-beta">Release 说明</a>
   ·
   <a href="CHANGELOG.md">更新日志</a>
 </p>
@@ -37,7 +37,7 @@
 ## 目录
 
 - [30 秒上手](#30-秒上手)
-- [当前版本](#当前版本v0651-beta)
+- [当前版本](#当前版本v0652-beta)
 - [核心功能](#核心功能)
 - [数据与隐私](#数据与隐私)
 - [安装与更新](#安装与更新)
@@ -64,28 +64,28 @@
 
 ---
 
-## 当前版本：v0.6.51 Beta
+## 当前版本：v0.6.52 Beta
 
 | 资源 | 链接 |
 | --- | --- |
 | **推荐下载（Latest）** | [Releases / latest](https://github.com/hhuhuwang-gif/GestureClip.App/releases/latest) |
-| 安装包 | [GestureClip-Setup-v0.6.51-beta-win-x64.zip](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.51-beta/GestureClip-Setup-v0.6.51-beta-win-x64.zip) |
-| 便携包 | [GestureClip-v0.6.51-beta-win-x64.zip](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.51-beta/GestureClip-v0.6.51-beta-win-x64.zip) |
-| 校验文件 | [SHA256SUMS.txt](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.51-beta/SHA256SUMS.txt) |
+| 安装包 | [GestureClip-Setup-v0.6.52-beta-win-x64.zip](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.52-beta/GestureClip-Setup-v0.6.52-beta-win-x64.zip) |
+| 便携包 | [GestureClip-v0.6.52-beta-win-x64.zip](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.52-beta/GestureClip-v0.6.52-beta-win-x64.zip) |
+| 校验文件 | [SHA256SUMS.txt](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.52-beta/SHA256SUMS.txt) |
 | 历史版本 | 旧版在 Releases 里标记为 **Pre-release**，默认请用 Latest |
 
-### 本版亮点（v0.6.51）
+### 本版亮点（v0.6.52）
 
-- **剪贴板备份与恢复**：支持导出/导入 gzip 压缩的 `.gcbak` 历史备份，导入自动跳过已存在或无效记录；自动备份默认每 24 小时执行并保留最近 10 份，可在“备份与维护”中调整。
-- **敏感识别增强**：新增 GitHub PAT、Slack、Google API Key、PEM 私钥、密码/密钥赋值、18 位身份证号识别，银行卡号改用 Luhn 校验；OCR 文本同样生效。
-- **宏录制与编辑**：录制期间自动暂停普通手势和滚轮拦截；录制器支持步骤删除、上移、下移与延迟编辑。
-- **整包配置迁移**：一键导出/导入设置、应用黑名单、宏和常用语（含分组），配置包带格式版本与 SHA-256 校验，导入前检查并提示。
-- **常用语库增强**：支持分组、搜索、编辑与收藏；模板变量新增 `{timestamp}`、`{iso}`、`{uuid}`、`{random}`、`{random:N}`。
-- **托盘重启与更新**：新增“重启 GestureClip”和“重启并更新…”，重启前确认；更新应用失败时可回退为仅重启，不会静默退出。
-- **数据库维护**：设置中可查看数据库快照、执行 WAL checkpoint 与 VACUUM，并显示实际回收空间。
-- **入口集中**：设置页新增“备份与维护”选项卡，统一承载备份、配置包、常用语库、数据库维护和重启功能。
+- **维护操作串行化**：设置页“备份与维护”新增全局忙碌保护，执行备份、配置包、常用语、数据库维护或重启期间禁用维护区并显示提示，避免并发写盘或重复触发；重启失败会显示原因而不是抛出异常。
+- **自动备份更稳**：自动备份循环改在后台任务运行并随退出取消；同一时间只执行一次自动备份，失败时清理临时文件并保留原始错误。
+- **数据边界加固**：配置包导出失败清理临时文件并保留原始错误，导入写入前检查取消；常用语编辑拒绝与已有记录重复的内容并提示；宏至少保留 1 步；敏感内容识别正确处理空输入并收紧私钥标记；数据库维护取消或失败时不破坏现有历史。
+- **重启与更新**：重启并更新会显式标记退出；更新应用失败且重启脚本启动失败时保持当前程序运行。
+- **CI 与回归测试**：CI 同时运行 .NET 与 Rust 测试，新增覆盖备份并发/取消、配置迁移、常用语重复内容、宏步骤边界、数据库维护、重启流程与维护页忙碌态的测试。
+- **文档对齐**：帮助、已知问题与 README 对齐“智能粘贴默认保留原格式，仅按显式应用规则转换”的当前契约，并补充备份、配置迁移、维护与重启说明。
 
-详见 [v0.6.51 Release 说明](docs/github-release-v0.6.51-beta.md)。
+v0.6.51 引入的剪贴板备份、整包配置迁移、宏步骤编辑、常用语库与数据库维护功能全部保留。
+
+详见 [v0.6.52 Release 说明](docs/github-release-v0.6.52-beta.md)。
 
 ### 延续功能（v0.6.45）
 
@@ -248,7 +248,7 @@ v0.6.37 起历史再复制会统一写成纯文本；也可用「复制为纯文
 程序会分别提示网络错误与 SHA-256 完整性错误；网络不可用时仍可到 [Latest](https://github.com/hhuhuwang-gif/GestureClip.App/releases/latest) 手动下载。
 
 **为什么 GitHub 上还有很多旧版本？**  
-历史包仍保留下载；已标为 Pre-release。日常请只用 **Latest = v0.6.51 Beta**。
+历史包仍保留下载；已标为 Pre-release。日常请只用 **Latest = v0.6.52 Beta**。
 
 ---
 
