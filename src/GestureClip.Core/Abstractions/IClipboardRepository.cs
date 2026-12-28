@@ -64,6 +64,35 @@ public interface IClipboardRepository : IClipboardSearchIndex
         return Task.CompletedTask;
     }
 
+    Task SetSnippetGroupAsync(Guid id, string? group, CancellationToken cancellationToken)
+    {
+        return Task.CompletedTask;
+    }
+
+    Task<IReadOnlyList<ClipboardItem>> GetAllAsync(CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IReadOnlyList<ClipboardItem>>([]);
+    }
+
+    /// <summary>Inserts items whose Id and Hash are both absent; returns inserted count.</summary>
+    async Task<int> InsertManyIfMissingAsync(IReadOnlyList<ClipboardItem> items, CancellationToken cancellationToken)
+    {
+        var inserted = 0;
+        foreach (var item in items)
+        {
+            if (await GetByIdAsync(item.Id, cancellationToken) is not null ||
+                await FindByHashAsync(item.Hash, cancellationToken) is not null)
+            {
+                continue;
+            }
+
+            await InsertAsync(item, cancellationToken);
+            inserted++;
+        }
+
+        return inserted;
+    }
+
     /// <summary>Rewrites a text item's content (with recomputed hashes/preview). Default no-op.</summary>
     Task UpdateTextContentAsync(
         Guid id,

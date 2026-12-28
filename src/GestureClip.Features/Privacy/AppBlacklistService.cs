@@ -173,6 +173,53 @@ ORDER BY ProcessName COLLATE NOCASE;
         }
     }
 
+    public async Task ReplaceAllAsync(IReadOnlyList<AppBlacklistItem> items, CancellationToken cancellationToken)
+    {
+        await using (var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken))
+        await using (var transaction = await connection.BeginTransactionAsync(cancellationToken))
+        {
+            try
+            {
+                await connection.ExecuteAsync("DELETE FROM AppBlacklist;", transaction: transaction);
+                var now = DateTimeOffset.UtcNow.ToString("O");
+                foreach (var item in items)
+                {
+                    var normalized = NormalizeProcessName(item.ProcessName);
+                    if (normalized is null)
+                    {
+                        continue;
+                    }
+
+                    await connection.ExecuteAsync(
+                        """
+INSERT OR REPLACE INTO AppBlacklist (Id, ProcessName, Reason, BlockClipboard, BlockGesture, CreatedAt, UpdatedAt)
+VALUES (@Id, @ProcessName, @Reason, @BlockClipboard, @BlockGesture, @CreatedAt, @UpdatedAt);
+""",
+                        new
+                        {
+                            Id = (item.Id == Guid.Empty ? Guid.NewGuid() : item.Id).ToString(),
+                            ProcessName = normalized,
+                            item.Reason,
+                            BlockClipboard = item.BlockClipboard ? 1 : 0,
+                            BlockGesture = item.BlockGesture ? 1 : 0,
+                            CreatedAt = now,
+                            UpdatedAt = now
+                        },
+                        transaction);
+                }
+
+                await transaction.CommitAsync(cancellationToken);
+            }
+            catch
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                throw;
+            }
+        }
+
+        await RefreshAsync(cancellationToken);
+    }
+
     public bool IsGestureBlockedCached(string? processName)
     {
         var normalized = NormalizeProcessName(processName);

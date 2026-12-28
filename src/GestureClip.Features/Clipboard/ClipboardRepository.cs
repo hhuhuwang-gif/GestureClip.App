@@ -26,7 +26,7 @@ public sealed partial class ClipboardRepository : IClipboardRepository
             """
 SELECT
     Id, ContentType, TextContent, ThumbnailContent, PreviewText, Hash, PlainTextHash, SourceApp, SourceProcess,
-    IsPinned, IsFavorite, IsSensitive, UseCount, CreatedAt, UpdatedAt, LastUsedAt, OcrText
+    IsPinned, IsFavorite, IsSensitive, UseCount, CreatedAt, UpdatedAt, LastUsedAt, OcrText, SnippetGroup
 FROM ClipboardItems
 WHERE Hash = @Hash
 LIMIT 1;
@@ -44,11 +44,11 @@ LIMIT 1;
             """
 INSERT INTO ClipboardItems (
     Id, ContentType, TextContent, PreviewText, Hash, PlainTextHash, SourceApp, SourceProcess,
-    ThumbnailContent, IsPinned, IsFavorite, IsSensitive, UseCount, CreatedAt, UpdatedAt, LastUsedAt, OcrText, PinyinInitials
+    ThumbnailContent, IsPinned, IsFavorite, IsSensitive, UseCount, CreatedAt, UpdatedAt, LastUsedAt, OcrText, PinyinInitials, SnippetGroup
 )
 SELECT
     @Id, @ContentType, @TextContent, @PreviewText, @Hash, @PlainTextHash, @SourceApp, @SourceProcess,
-    @ThumbnailContent, @IsPinned, @IsFavorite, @IsSensitive, @UseCount, @CreatedAt, @UpdatedAt, @LastUsedAt, @OcrText, @PinyinInitials
+    @ThumbnailContent, @IsPinned, @IsFavorite, @IsSensitive, @UseCount, @CreatedAt, @UpdatedAt, @LastUsedAt, @OcrText, @PinyinInitials, @SnippetGroup
 WHERE NOT EXISTS (
     SELECT 1
     FROM ClipboardItems
@@ -67,7 +67,7 @@ WHERE NOT EXISTS (
             """
 SELECT
     Id, ContentType, TextContent, ThumbnailContent, PreviewText, Hash, PlainTextHash, SourceApp, SourceProcess,
-    IsPinned, IsFavorite, IsSensitive, UseCount, CreatedAt, UpdatedAt, LastUsedAt, OcrText
+    IsPinned, IsFavorite, IsSensitive, UseCount, CreatedAt, UpdatedAt, LastUsedAt, OcrText, SnippetGroup
 FROM ClipboardItems
 WHERE ContentType = 'text'
 ORDER BY CreatedAt DESC
@@ -85,7 +85,7 @@ LIMIT 1;
             """
 SELECT
     Id, ContentType, TextContent, ThumbnailContent, PreviewText, Hash, PlainTextHash, SourceApp, SourceProcess,
-    IsPinned, IsFavorite, IsSensitive, UseCount, CreatedAt, UpdatedAt, LastUsedAt, OcrText
+    IsPinned, IsFavorite, IsSensitive, UseCount, CreatedAt, UpdatedAt, LastUsedAt, OcrText, SnippetGroup
 FROM ClipboardItems
 WHERE Id = @Id
 LIMIT 1;
@@ -121,6 +121,77 @@ WHERE BlockClipboard = 1
         return await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM ClipboardItems;");
     }
 
+    public async Task<IReadOnlyList<ClipboardItem>> GetAllAsync(CancellationToken cancellationToken)
+    {
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken);
+        var rows = await connection.QueryAsync<ClipboardItemRow>(new CommandDefinition("""
+SELECT
+    Id, ContentType, TextContent, ThumbnailContent, PreviewText, Hash, PlainTextHash, SourceApp, SourceProcess,
+    IsPinned, IsFavorite, IsSensitive, UseCount, CreatedAt, UpdatedAt, LastUsedAt, OcrText, SnippetGroup
+FROM ClipboardItems
+ORDER BY CreatedAt ASC;
+""", cancellationToken: cancellationToken));
+        return rows.Select(row => row.ToModel()).ToArray();
+    }
+
+    public async Task SetSnippetGroupAsync(Guid id, string? group, CancellationToken cancellationToken)
+    {
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken);
+        var normalized = string.IsNullOrWhiteSpace(group) ? null : group.Trim();
+        await connection.ExecuteAsync(
+            """
+UPDATE ClipboardItems
+SET SnippetGroup = @SnippetGroup,
+    UpdatedAt = @UpdatedAt
+WHERE Id = @Id;
+""",
+            new
+            {
+                Id = id.ToString(),
+                SnippetGroup = normalized,
+                UpdatedAt = DateTimeOffset.UtcNow.ToString("O")
+            });
+    }
+
+    public async Task<int> InsertManyIfMissingAsync(IReadOnlyList<ClipboardItem> items, CancellationToken cancellationToken)
+    {
+        if (items.Count == 0)
+        {
+            return 0;
+        }
+
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var inserted = 0;
+            foreach (var item in items)
+            {
+                inserted += await connection.ExecuteAsync(
+                    """
+INSERT INTO ClipboardItems (
+    Id, ContentType, TextContent, PreviewText, Hash, PlainTextHash, SourceApp, SourceProcess,
+    ThumbnailContent, IsPinned, IsFavorite, IsSensitive, UseCount, CreatedAt, UpdatedAt, LastUsedAt, OcrText, PinyinInitials, SnippetGroup
+)
+SELECT
+    @Id, @ContentType, @TextContent, @PreviewText, @Hash, @PlainTextHash, @SourceApp, @SourceProcess,
+    @ThumbnailContent, @IsPinned, @IsFavorite, @IsSensitive, @UseCount, @CreatedAt, @UpdatedAt, @LastUsedAt, @OcrText, @PinyinInitials, @SnippetGroup
+WHERE NOT EXISTS (SELECT 1 FROM ClipboardItems WHERE Hash = @Hash OR Id = @Id LIMIT 1);
+""",
+                    ToRow(item),
+                    transaction);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            return inserted;
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+
     private static object ToRow(ClipboardItem item)
     {
         return new
@@ -143,7 +214,8 @@ WHERE BlockClipboard = 1
             item.UseCount,
             CreatedAt = item.CreatedAt.ToString("O"),
             UpdatedAt = item.UpdatedAt.ToString("O"),
-            LastUsedAt = item.LastUsedAt?.ToString("O")
+            LastUsedAt = item.LastUsedAt?.ToString("O"),
+            item.SnippetGroup
         };
     }
 
@@ -166,6 +238,7 @@ WHERE BlockClipboard = 1
         public string CreatedAt { get; set; } = "";
         public string UpdatedAt { get; set; } = "";
         public string? LastUsedAt { get; set; }
+        public string? SnippetGroup { get; set; }
 
         public ClipboardItem ToModel()
         {
@@ -186,7 +259,9 @@ WHERE BlockClipboard = 1
                 DateTimeOffset.Parse(UpdatedAt),
                 string.IsNullOrWhiteSpace(LastUsedAt) ? null : DateTimeOffset.Parse(LastUsedAt),
                 ThumbnailContent,
-                OcrText);
+                OcrText,
+                false,
+                SnippetGroup);
         }
     }
 }

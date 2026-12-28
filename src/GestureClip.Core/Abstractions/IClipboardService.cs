@@ -87,6 +87,34 @@ public interface IClipboardService : IClipboardSearchIndex
         return Task.FromResult<ClipboardItem?>(null);
     }
 
+    async Task<ClipboardItem?> AddSnippetAsync(string text, string? group, CancellationToken cancellationToken)
+    {
+        var item = await AddSnippetAsync(text, cancellationToken);
+        if (item is null)
+        {
+            return null;
+        }
+
+        await SetSnippetGroupAsync(item.Id, group, cancellationToken);
+        return item with { SnippetGroup = group };
+    }
+
+    Task SetSnippetGroupAsync(Guid id, string? group, CancellationToken cancellationToken)
+    {
+        return Task.CompletedTask;
+    }
+
+    Task<IReadOnlyList<ClipboardItem>> GetAllAsync(CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IReadOnlyList<ClipboardItem>>([]);
+    }
+
+    /// <summary>Imports persisted history items, skipping existing ids/hashes. Returns inserted count.</summary>
+    Task<int> ImportItemsAsync(IReadOnlyList<ClipboardItem> items, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(0);
+    }
+
     private static bool MatchesFilter(ClipboardItem item, ClipboardContentFilter filter)
     {
         return filter switch

@@ -75,6 +75,9 @@ public static class SettingKeys
     public const string EdgeTriggerSlideTopAction = "EdgeTrigger.Slide.Top.Action";
     public const string EdgeTriggerSlideBottomEnabled = "EdgeTrigger.Slide.Bottom.Enabled";
     public const string EdgeTriggerSlideBottomAction = "EdgeTrigger.Slide.Bottom.Action";
+    public const string ClipboardAutoBackupEnabled = "Clipboard.AutoBackupEnabled";
+    public const string ClipboardAutoBackupIntervalHours = "Clipboard.AutoBackupIntervalHours";
+    public const string ClipboardAutoBackupKeepCount = "Clipboard.AutoBackupKeepCount";
     public const string PrivacySuppressSensitive = "Privacy.SuppressSensitive";
     public const string PrivacySuppressPasswordFields = "Privacy.SuppressPasswordFields";
     public const string PrivacySensitiveAutoClearMinutes = "Privacy.SensitiveAutoClearMinutes";

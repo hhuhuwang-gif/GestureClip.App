@@ -122,7 +122,8 @@ public sealed partial class MouseGestureServiceTests
         FakeWorkerLevelUpService? levelUp = null,
         IGesturePresetProvider? presetProvider = null,
         FakeForegroundAppService? foregroundApp = null,
-        FakeMouseButtonStateProvider? buttonState = null)
+        FakeMouseButtonStateProvider? buttonState = null,
+        IMacroGestureController? macroGestureController = null)
     {
         var resolvedPresetProvider = presetProvider ?? new GesturePresetProvider();
         return new MouseGestureService(
@@ -141,7 +142,8 @@ public sealed partial class MouseGestureServiceTests
                 AppBlacklistService = new FakeAppBlacklistService { GestureBlocked = gestureBlacklisted },
                 WorkstationDashboardService = dashboard ?? new FakeWorkstationDashboardService(),
                 WorkerLevelService = workerLevel ?? new FakeWorkerLevelService(),
-                WorkerLevelUpService = levelUp ?? new FakeWorkerLevelUpService()
+                WorkerLevelUpService = levelUp ?? new FakeWorkerLevelUpService(),
+                MacroGestureController = macroGestureController
             },
             NullLogger<MouseGestureService>.Instance);
     }

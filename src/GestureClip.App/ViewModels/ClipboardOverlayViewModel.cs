@@ -58,6 +58,7 @@ public sealed partial class ClipboardOverlayViewModel : INotifyPropertyChanged
     private bool _isShortcutHelpVisible;
     private bool _isSnippetEditorOpen;
     private string _newSnippetText = "";
+    private string _newSnippetGroup = "";
     private bool _isItemEditorOpen;
     private string _editingItemText = "";
     private Guid? _editingItemId;

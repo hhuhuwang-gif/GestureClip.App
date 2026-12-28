@@ -82,6 +82,74 @@ ON CONFLICT(Key) DO UPDATE SET
         }
     }
 
+    public async Task<IReadOnlyDictionary<string, string>> GetAllRawAsync(CancellationToken cancellationToken)
+    {
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken);
+        var rows = await connection.QueryAsync<(string Key, string? Value)>(
+            "SELECT Key, Value FROM Settings;");
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (key, value) in rows)
+        {
+            if (value is not null)
+            {
+                result[key] = value;
+            }
+        }
+
+        return result;
+    }
+
+    public async Task ReplaceAllRawAsync(IReadOnlyDictionary<string, string> values, CancellationToken cancellationToken)
+    {
+        await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await Task.Run(() => ReplaceAllRawCoreAsync(values, cancellationToken), cancellationToken)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    private async Task ReplaceAllRawCoreAsync(IReadOnlyDictionary<string, string> values, CancellationToken cancellationToken)
+    {
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            await connection.ExecuteAsync("DELETE FROM Settings;", transaction: transaction);
+            var now = DateTimeOffset.UtcNow.ToString("O");
+            foreach (var (key, value) in values)
+            {
+                await connection.ExecuteAsync(
+                    """
+INSERT INTO Settings (Key, Value, ValueType, UpdatedAt)
+VALUES (@Key, @Value, @ValueType, @UpdatedAt);
+""",
+                    new { Key = key, Value = value, ValueType = "json", UpdatedAt = now },
+                    transaction);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+
+        lock (_cacheLock)
+        {
+            _cache.Clear();
+            foreach (var (key, value) in values)
+            {
+                _cache[key] = value;
+            }
+        }
+    }
+
     private sealed record SettingWrite(string Key, string Serialized, string ValueType);
 
     private bool TryGetCached(string key, out string? value)

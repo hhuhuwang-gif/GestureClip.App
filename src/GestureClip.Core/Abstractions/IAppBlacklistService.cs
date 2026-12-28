@@ -19,4 +19,18 @@ public interface IAppBlacklistService
     Task RefreshAsync(CancellationToken cancellationToken);
 
     bool IsGestureBlockedCached(string? processName);
+
+    /// <summary>Replaces the blacklist table with the supplied entries.</summary>
+    async Task ReplaceAllAsync(IReadOnlyList<AppBlacklistItem> items, CancellationToken cancellationToken)
+    {
+        foreach (var existing in await GetAllAsync(cancellationToken))
+        {
+            await DeleteAsync(existing.Id, cancellationToken);
+        }
+
+        foreach (var item in items)
+        {
+            await AddAsync(item.ProcessName, item.BlockClipboard, item.BlockGesture, cancellationToken);
+        }
+    }
 }

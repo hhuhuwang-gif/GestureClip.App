@@ -43,7 +43,7 @@ LIMIT @Limit OFFSET @Offset;
 SELECT Id, ContentType,
     CASE WHEN ContentType LIKE 'image/%' THEN NULL ELSE TextContent END AS TextContent,
     ThumbnailContent, PreviewText, Hash, PlainTextHash, SourceApp, SourceProcess,
-    IsPinned, IsFavorite, IsSensitive, UseCount, CreatedAt, UpdatedAt, LastUsedAt, OcrText
+    IsPinned, IsFavorite, IsSensitive, UseCount, CreatedAt, UpdatedAt, LastUsedAt, OcrText, SnippetGroup
 FROM ClipboardItems
 WHERE Id IN @Ids;
 """, new { Ids = batch.Select(id => id.ToString()).ToArray() }, cancellationToken: cancellationToken));

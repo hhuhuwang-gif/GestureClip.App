@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using GestureClip.Core.Clipboard;
+using GestureClip.Core.Settings;
 using GestureClip.Core.SystemInfo;
 using Microsoft.Extensions.Logging;
 
@@ -76,6 +77,13 @@ public sealed partial class ClipboardService
         var preview = string.IsNullOrWhiteSpace(ocrText)
             ? "图片"
             : (ocrText.Length > 80 ? ocrText[..80] + "…" : ocrText);
+        var isSensitive = !string.IsNullOrWhiteSpace(ocrText) &&
+            _sensitiveContentDetector.LooksSensitive(ocrText);
+        if (isSensitive && _settingsService.Get(SettingKeys.PrivacySuppressSensitive, true))
+        {
+            _logger.LogInformation("Clipboard image capture skipped: OCR text looks sensitive.");
+            return;
+        }
 
         await _clipboardRepository.InsertAsync(
             new ClipboardItem(
@@ -89,7 +97,7 @@ public sealed partial class ClipboardService
                 foreground.ProcessName,
                 false,
                 false,
-                false,
+                isSensitive,
                 0,
                 now,
                 now,

@@ -25,6 +25,30 @@ public sealed class SnippetTemplateTests
         Assert.Equal("2026-07-26 {json} {0}", expanded);
     }
 
+    [Fact]
+    public void Expand_supports_timestamp_iso_uuid_and_random_variables()
+    {
+        var expanded = SnippetTemplate.Expand("{timestamp}|{iso}|{uuid}|{random}|{random:4}", Now);
+        var parts = expanded.Split('|');
+
+        Assert.Equal(Now.ToUnixTimeSeconds().ToString(), parts[0]);
+        Assert.Equal("2026-07-26T14:30:00+08:00", parts[1]);
+        Assert.True(Guid.TryParse(parts[2], out var id));
+        Assert.NotEqual(Guid.Empty, id);
+        Assert.Matches(@"^\d{6}$", parts[3]);
+        Assert.Matches(@"^\d{4}$", parts[4]);
+    }
+
+    [Theory]
+    [InlineData("{random:99}", 12)]
+    [InlineData("{random:0}", 1)]
+    public void Expand_clamps_random_length_between_1_and_12_digits(string template, int expectedDigits)
+    {
+        var expanded = SnippetTemplate.Expand(template, Now);
+
+        Assert.Matches($"^\\d{{{expectedDigits}}}$", expanded);
+    }
+
     [Theory]
     [InlineData(null, false)]
     [InlineData("", false)]
@@ -32,6 +56,9 @@ public sealed class SnippetTemplateTests
     [InlineData("code { block }", false)]
     [InlineData("今天是 {date}", true)]
     [InlineData("{WEEKDAY} 例会", true)]
+    [InlineData("id={uuid} code={random:4}", true)]
+    [InlineData("ts={timestamp} iso={iso}", true)]
+    [InlineData("{random:abc}", false)]
     public void ContainsVariables_detects_only_known_variables(string? text, bool expected)
     {
         Assert.Equal(expected, SnippetTemplate.ContainsVariables(text));

@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.IO;
+using System.Text;
 using System.Windows;
 using GestureClip.Core.Abstractions;
 using GestureClip.Infrastructure.Updates;
@@ -230,8 +232,14 @@ public sealed partial class AppLifecycleService : IAppLifecycleService
         _logger.LogInformation("Explicit application exit requested.");
         var settingsService = _serviceProvider.GetService<ISettingsService>();
         var installOnExit = settingsService?.Get(Core.Settings.SettingKeys.UpdateInstallOnExitEnabled, true) ?? true;
+        await ShutdownCoreAsync(installOnExit);
+    }
+
+    private async Task ShutdownCoreAsync(bool applyPreparedUpdate)
+    {
+        IsExplicitExit = true;
         await StopRuntimeAsync();
-        if (installOnExit)
+        if (applyPreparedUpdate)
         {
             try
             {
@@ -254,6 +262,181 @@ public sealed partial class AppLifecycleService : IAppLifecycleService
             System.Windows.Application.Current.Shutdown();
         });
     }
+
+    public void RestartApplication()
+    {
+        if (Interlocked.Exchange(ref _exitStarted, 1) == 1)
+        {
+            return;
+        }
+
+        _logger.LogInformation("Application restart requested.");
+        if (!LaunchRestartScript())
+        {
+            Interlocked.Exchange(ref _exitStarted, 0);
+            return;
+        }
+
+        _ = ShutdownCoreAsync(applyPreparedUpdate: false);
+    }
+
+    public async Task RestartAndUpdateAsync()
+    {
+        if (Volatile.Read(ref _exitStarted) == 1)
+        {
+            return;
+        }
+
+        var confirm = System.Windows.MessageBox.Show(
+            "将先检查 GitHub 最新版本：有更新时下载并校验安装包，关闭当前程序完成覆盖更新并自动重启；已是最新版本时仅重启。\n\n" +
+            "剪贴板历史与设置保存在本机，不会被删除。\n\n是否继续？",
+            "重启并更新",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        try
+        {
+            var installer = _serviceProvider.GetRequiredService<IUpdateInstallerService>();
+            var prepared = await installer.PrepareUpdateAsync(CancellationToken.None);
+            if (Volatile.Read(ref _exitStarted) == 1)
+            {
+                return;
+            }
+
+            if (prepared)
+            {
+                if (Interlocked.Exchange(ref _exitStarted, 1) == 1)
+                {
+                    return;
+                }
+
+                _logger.LogInformation("Restart with update requested. Version={Version}", installer.PreparedVersion);
+                await StopRuntimeAsync();
+                var applied = false;
+                try
+                {
+                    applied = await installer.ApplyPreparedUpdateAsync(CancellationToken.None);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Failed to apply prepared update during restart.");
+                }
+
+                if (!applied)
+                {
+                    _logger.LogWarning("Prepared update could not be applied; restarting the current version instead.");
+                    LaunchRestartScript();
+                }
+
+                await System.Windows.Application.Current.Dispatcher.InvokeAsync(() =>
+                {
+                    System.Windows.Application.Current.Shutdown();
+                });
+                return;
+            }
+
+            _logger.LogInformation("Restart requested; already on the latest version.");
+            if (Interlocked.Exchange(ref _exitStarted, 1) == 1)
+            {
+                return;
+            }
+
+            if (!LaunchRestartScript())
+            {
+                Interlocked.Exchange(ref _exitStarted, 0);
+                return;
+            }
+
+            await ShutdownCoreAsync(applyPreparedUpdate: false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to check or prepare update before restart.");
+            if (Volatile.Read(ref _exitStarted) == 1)
+            {
+                return;
+            }
+
+            var restartOnly = System.Windows.MessageBox.Show(
+                "检查或准备更新失败：" + UpdateErrorMessageFormatter.ToUserMessage(ex) +
+                "\n\n是否仅重启 GestureClip（不更新）？",
+                "重启并更新失败",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (restartOnly == MessageBoxResult.Yes && Interlocked.Exchange(ref _exitStarted, 1) == 0)
+            {
+                if (!LaunchRestartScript())
+                {
+                    Interlocked.Exchange(ref _exitStarted, 0);
+                    return;
+                }
+
+                await ShutdownCoreAsync(applyPreparedUpdate: false);
+            }
+        }
+    }
+
+    private bool LaunchRestartScript()
+    {
+        try
+        {
+            var executable = Environment.ProcessPath;
+            if (string.IsNullOrWhiteSpace(executable) || !File.Exists(executable))
+            {
+                executable = Path.Combine(AppContext.BaseDirectory, "GestureClip.exe");
+            }
+
+            if (!File.Exists(executable))
+            {
+                throw new FileNotFoundException("找不到当前程序可执行文件，无法自动重启。", executable);
+            }
+
+            var scriptDirectory = Path.Combine(Path.GetTempPath(), "GestureClip", "restart");
+            Directory.CreateDirectory(scriptDirectory);
+            var scriptPath = Path.Combine(scriptDirectory, $"restart-{Environment.ProcessId}-{DateTime.Now:yyyyMMddHHmmssfff}.ps1");
+            var workDirectory = Path.GetDirectoryName(executable) ?? AppContext.BaseDirectory;
+            var script = new StringBuilder()
+                .AppendLine("$ErrorActionPreference = 'SilentlyContinue'")
+                .AppendLine($"try {{ Wait-Process -Id {Environment.ProcessId} -Timeout 30 }} catch {{}}")
+                .AppendLine("Start-Sleep -Milliseconds 350")
+                .AppendLine($"Start-Process -FilePath '{EscapePowerShellLiteral(executable)}' -WorkingDirectory '{EscapePowerShellLiteral(workDirectory)}'")
+                .AppendLine("Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force")
+                .ToString();
+            File.WriteAllText(scriptPath, script, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments = $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{scriptPath}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WorkingDirectory = scriptDirectory
+            };
+            if (Process.Start(startInfo) is null)
+            {
+                throw new InvalidOperationException("无法启动重启脚本。");
+            }
+
+            _logger.LogInformation("Restart helper script launched. Script={ScriptPath}", scriptPath);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to launch restart helper script.");
+            System.Windows.MessageBox.Show(
+                "自动重启启动失败，程序将继续保持运行。\n" + ex.Message,
+                "重启 GestureClip",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return false;
+        }
+    }
+
+    private static string EscapePowerShellLiteral(string value) => value.Replace("'", "''");
 
     public async Task StopRuntimeAsync()
     {

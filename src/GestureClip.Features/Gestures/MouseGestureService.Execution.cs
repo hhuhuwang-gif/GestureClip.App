@@ -64,6 +64,19 @@ public sealed partial class MouseGestureService : IMouseGestureService
             return;
         }
 
+        // 宏录制期间暂停普通手势：只保留宏控制手势，避免录制时误触其他动作。
+        if (_macroGestureController?.IsRecording == true)
+        {
+            lock (_syncRoot) { _suppressRightButtonUntil = DateTimeOffset.UtcNow.AddMilliseconds(450); }
+            if (pendingGesture.ShowOverlay)
+            {
+                await _gestureOverlayService.HideAsync(CancellationToken.None);
+            }
+
+            _logger.LogDebug("Gesture skipped while macro recording is active: {Pattern}", pattern);
+            return;
+        }
+
         if (pendingGesture.ShowOverlay)
         {
             await _gestureOverlayService.CompleteGestureAsync(

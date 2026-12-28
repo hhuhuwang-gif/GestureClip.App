@@ -25,6 +25,7 @@ public sealed partial class MouseGestureService : IMouseGestureService
     private readonly IWorkstationDashboardService _workstationDashboardService;
     private readonly IWorkerLevelService _workerLevelService;
     private readonly IWorkerLevelUpService _workerLevelUpService;
+    private readonly IMacroGestureController? _macroGestureController;
     private readonly ILogger<MouseGestureService> _logger;
     private readonly object _syncRoot = new();
     private int _started;
@@ -80,6 +81,7 @@ public sealed partial class MouseGestureService : IMouseGestureService
         _workstationDashboardService = dependencies.WorkstationDashboardService;
         _workerLevelService = dependencies.WorkerLevelService;
         _workerLevelUpService = dependencies.WorkerLevelUpService;
+        _macroGestureController = dependencies.MacroGestureController;
         _logger = logger;
         IsEnabled = !IsDisabledByEnvironment() && _settingsProvider.GetCurrent().Enabled;
     }

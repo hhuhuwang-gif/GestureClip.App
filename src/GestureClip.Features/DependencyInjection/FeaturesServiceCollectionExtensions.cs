@@ -27,6 +27,8 @@ public static class FeaturesServiceCollectionExtensions
         services.AddSingleton<IPasteQueueService, PasteQueueService>();
         services.AddSingleton<IPasteTargetService, PasteTargetService>();
         services.AddSingleton<IClipboardService, ClipboardService>();
+        services.AddSingleton<IClipboardBackupService, ClipboardBackupService>();
+        services.AddSingleton<GestureClip.Core.Abstractions.IConfigMigrationService, GestureClip.Features.Configuration.ConfigMigrationService>();
         services.AddSingleton<IAppBlacklistService, AppBlacklistService>();
         services.AddSingleton<IAppSmartPasteRuleService, AppSmartPasteRuleService>();
         services.AddSingleton<IAppWorkspaceRuleService, AppWorkspaceRuleService>();
@@ -76,6 +78,7 @@ public static class FeaturesServiceCollectionExtensions
         AppBlacklistService = provider.GetRequiredService<IAppBlacklistService>(),
         WorkstationDashboardService = provider.GetRequiredService<IWorkstationDashboardService>(),
         WorkerLevelService = provider.GetRequiredService<IWorkerLevelService>(),
-        WorkerLevelUpService = provider.GetRequiredService<IWorkerLevelUpService>()
+        WorkerLevelUpService = provider.GetRequiredService<IWorkerLevelUpService>(),
+        MacroGestureController = provider.GetService<IMacroGestureController>()
     };
 }

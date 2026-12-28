@@ -10,6 +10,12 @@ public sealed partial class MouseGestureService : IMouseGestureService
     private PendingGesture? HandleWheel(MouseHookEventArgs args)
     {
         var mouseEvent = args.Event;
+        // 宏录制期间不拦截滚轮，让录制的滚轮事件正常送达目标窗口并进入宏。
+        if (_macroGestureController?.IsRecording == true)
+        {
+            return null;
+        }
+
         // Wheel gesture: scroll while holding the trigger button. Fires per notch
         // (repeatable, e.g. tab switching); release then does nothing extra.
         if (_state == GestureRuntimeState.Idle ||

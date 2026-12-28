@@ -167,9 +167,42 @@ public sealed partial class ClipboardService
 
     public async Task SetFavoriteAsync(Guid id, bool isFavorite, CancellationToken cancellationToken)
     {
+        if (!isFavorite)
+        {
+            await _clipboardRepository.SetSnippetGroupAsync(id, null, cancellationToken);
+        }
+
         await _clipboardRepository.SetFavoriteAsync(id, isFavorite, cancellationToken);
         MarkHistoryChanged();
         _logger.LogInformation("Clipboard item favorite state changed. IsFavorite={IsFavorite}", isFavorite);
+    }
+
+    public async Task SetSnippetGroupAsync(Guid id, string? group, CancellationToken cancellationToken)
+    {
+        await _clipboardRepository.SetSnippetGroupAsync(id, group, cancellationToken);
+        MarkHistoryChanged();
+    }
+
+    public Task<IReadOnlyList<ClipboardItem>> GetAllAsync(CancellationToken cancellationToken)
+    {
+        return _clipboardRepository.GetAllAsync(cancellationToken);
+    }
+
+    public async Task<int> ImportItemsAsync(IReadOnlyList<ClipboardItem> items, CancellationToken cancellationToken)
+    {
+        if (items.Count == 0)
+        {
+            return 0;
+        }
+
+        var inserted = await _clipboardRepository.InsertManyIfMissingAsync(items, cancellationToken);
+        if (inserted > 0)
+        {
+            MarkHistoryChanged();
+        }
+
+        _logger.LogInformation("Clipboard backup items imported. Inserted={ClipboardItemCount}", inserted);
+        return inserted;
     }
 
 }

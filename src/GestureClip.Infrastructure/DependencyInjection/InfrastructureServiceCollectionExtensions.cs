@@ -29,6 +29,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<SqlMigrationRunner>();
         services.AddSingleton<ClipboardFtsBackfillService>();
         services.AddSingleton<DatabaseInitializer>();
+        services.AddSingleton<IDatabaseMaintenanceService, DatabaseMaintenanceService>();
         services.AddSingleton<ISettingsService, SqliteSettingsService>();
         services.AddSingleton<ISystemPermissionService, SystemPermissionService>();
         services.AddSingleton<IAppEnvironment, AppEnvironment>();

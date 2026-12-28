@@ -181,7 +181,11 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
         IEdgeTriggerService edgeTriggerService,
         IWorkerLevelService workerLevelService,
         AppThemeService? themeService = null,
-        IAppWorkspaceRuleService? appWorkspaceRuleService = null)
+        IAppWorkspaceRuleService? appWorkspaceRuleService = null,
+        IAppLifecycleService? appLifecycleService = null,
+        IClipboardBackupService? clipboardBackupService = null,
+        IConfigMigrationService? configMigrationService = null,
+        IDatabaseMaintenanceService? databaseMaintenanceService = null)
     {
         _settingsService = settingsService;
         _themeService = themeService;
@@ -204,6 +208,10 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
         _gestureConfigTransferService = gestureConfigTransferService;
         _edgeTriggerService = edgeTriggerService;
         _workerLevelService = workerLevelService;
+        _appLifecycleService = appLifecycleService;
+        _clipboardBackupService = clipboardBackupService;
+        _configMigrationService = configMigrationService;
+        _databaseMaintenanceService = databaseMaintenanceService;
         GestureActionOptionsView = CollectionViewSource.GetDefaultView(GestureActionOptions);
         GestureActionOptionsView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(GestureActionOptionViewModel.Category)));
         DatabasePath = paths.DatabasePath;
@@ -257,6 +265,11 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
         _clipboardMaxItems = _settingsService.Get(SettingKeys.ClipboardMaxItems, 1000);
         _clipboardRetentionDays = _settingsService.Get(SettingKeys.ClipboardRetentionDays, 30);
         _sensitiveAutoClearMinutes = Math.Max(0, _settingsService.Get(SettingKeys.PrivacySensitiveAutoClearMinutes, 5));
+        _privacySuppressSensitive = _settingsService.Get(SettingKeys.PrivacySuppressSensitive, true);
+        _privacySuppressPasswordFields = _settingsService.Get(SettingKeys.PrivacySuppressPasswordFields, true);
+        _clipboardAutoBackupEnabled = _settingsService.Get(SettingKeys.ClipboardAutoBackupEnabled, true);
+        _clipboardAutoBackupIntervalHours = Math.Clamp(_settingsService.Get(SettingKeys.ClipboardAutoBackupIntervalHours, 24), 1, 168);
+        _clipboardAutoBackupKeepCount = Math.Clamp(_settingsService.Get(SettingKeys.ClipboardAutoBackupKeepCount, 10), 1, 100);
         _clipboardForegroundWorkspaceEnabled = _settingsService.Get(SettingKeys.ClipboardForegroundWorkspaceEnabled, true);
         _updateAutoPreloadEnabled = _settingsService.Get(SettingKeys.UpdateAutoPreloadEnabled, true);
         _updateInstallOnExitEnabled = _settingsService.Get(SettingKeys.UpdateInstallOnExitEnabled, true);
@@ -355,6 +368,7 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
         ApplyWorkstationTemplateCommand = new RelayCommand(ApplyWorkstationTemplate);
         OpenLogDirectoryCommand = new RelayCommand(_ => OpenDirectory(LogDirectory));
         OpenDataDirectoryCommand = new RelayCommand(_ => OpenDirectory(AppDataPath));
+        InitializeMaintenance();
         _diagnosticsTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _diagnosticsTimer.Tick += (_, _) => RefreshGestureDiagnostics();
         _diagnosticsTimer.Start();

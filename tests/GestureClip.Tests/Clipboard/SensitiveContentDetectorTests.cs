@@ -12,6 +12,15 @@ public sealed class SensitiveContentDetectorTests
     [InlineData("ghp_abcdefghijklmnopqrstuvwxyz")]
     [InlineData("4111111111111111")]
     [InlineData("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.signature")]
+    [InlineData("github_pat_11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyz")]
+    [InlineData("xoxp-1234567890-1234567890123-abcdef")]
+    [InlineData("AIzaSyD-EXAMPLEKEY1234567890abcdef")]
+    [InlineData("-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA")]
+    [InlineData("password: hunter2pass")]
+    [InlineData("api_key=abc123456")]
+    [InlineData("密码：mySecret123")]
+    [InlineData("110101199003071234")]
+    [InlineData("4012888888881881")]
     public void LooksSensitive_detects_basic_sensitive_text(string text)
     {
         var detector = new SensitiveContentDetector();
@@ -27,5 +36,9 @@ public sealed class SensitiveContentDetectorTests
         Assert.False(detector.LooksSensitive("normal clipboard note"));
         Assert.False(detector.LooksSensitive("123456"));
         Assert.False(detector.LooksSensitive("20260822"));
+        // 16 digits failing the Luhn check and short numeric IDs must not be flagged as bank cards.
+        Assert.False(detector.LooksSensitive("4111111111111112"));
+        Assert.False(detector.LooksSensitive("11010119900307123"));
+        Assert.False(detector.LooksSensitive("order 1101011990 total 120"));
     }
 }

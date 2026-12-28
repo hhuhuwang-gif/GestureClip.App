@@ -204,6 +204,8 @@ public sealed class TrayIconService : IDisposable
         });
         _menu.Items.Add("检查更新", null, async (_, _) => await _appLifecycleService.CheckForUpdatesAsync());
         _menu.Items.Add("一键覆盖更新", null, async (_, _) => await _appLifecycleService.StartCoverUpdateAsync());
+        _menu.Items.Add("重启 GestureClip", null, (_, _) => _appLifecycleService.RestartApplication());
+        _menu.Items.Add("重启并更新…", null, async (_, _) => await _appLifecycleService.RestartAndUpdateAsync());
         _menu.Items.Add(new Forms.ToolStripSeparator());
         _menu.Items.Add("退出", null, (_, _) => _appLifecycleService.ExitApplication());
     }

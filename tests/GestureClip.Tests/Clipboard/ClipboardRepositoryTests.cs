@@ -110,6 +110,25 @@ public sealed partial class ClipboardRepositoryTests
 
 
     [Fact]
+    public async Task SetSnippetGroupAsync_persists_trimmed_group_and_clears_it()
+    {
+        using var database = await TestDatabase.CreateAsync();
+        var repository = new ClipboardRepository(database.ConnectionFactory);
+        var item = CreateItem("grouped", "grouped snippet text", isPinned: false, minutesAgo: 1);
+        await repository.InsertAsync(item, CancellationToken.None);
+
+        await repository.SetSnippetGroupAsync(item.Id, "  工作  ", CancellationToken.None);
+
+        Assert.Equal("工作", Assert.Single(await repository.GetAllAsync(CancellationToken.None)).SnippetGroup);
+        var searched = Assert.Single(await repository.SearchAsync("grouped", 10, CancellationToken.None));
+        Assert.Equal("工作", searched.SnippetGroup);
+
+        await repository.SetSnippetGroupAsync(item.Id, "   ", CancellationToken.None);
+
+        Assert.Null(Assert.Single(await repository.GetAllAsync(CancellationToken.None)).SnippetGroup);
+    }
+
+    [Fact]
     public async Task SearchAsync_with_offset_returns_next_page()
     {
         using var database = await TestDatabase.CreateAsync();
@@ -499,7 +518,8 @@ public sealed partial class ClipboardRepositoryTests
                     new SqlMigration(1, "initial", InitialMigration.Sql),
                     new SqlMigration(5, "clipboard_image_thumbnails", ClipboardThumbnailMigration.Sql),
                     new SqlMigration(7, "clipboard_ocr_text", ClipboardOcrMigration.Sql),
-                    new SqlMigration(9, "clipboard_fts_and_pinyin", ClipboardFtsMigration.Sql)
+                    new SqlMigration(9, "clipboard_fts_and_pinyin", ClipboardFtsMigration.Sql),
+                    new SqlMigration(11, "clipboard_snippet_group", ClipboardSnippetGroupMigration.Sql)
                 ],
                 CancellationToken.None);
             return database;

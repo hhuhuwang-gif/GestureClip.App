@@ -38,7 +38,7 @@ SELECT
     CASE WHEN ContentType LIKE 'image/%' THEN NULL ELSE TextContent END AS TextContent,
     ThumbnailContent,
     PreviewText, Hash, PlainTextHash, SourceApp, SourceProcess,
-    IsPinned, IsFavorite, IsSensitive, UseCount, CreatedAt, UpdatedAt, LastUsedAt, OcrText
+    IsPinned, IsFavorite, IsSensitive, UseCount, CreatedAt, UpdatedAt, LastUsedAt, OcrText, SnippetGroup
 FROM ClipboardItems
 {whereSql}
 ORDER BY IsPinned DESC, COALESCE(LastUsedAt, CreatedAt) DESC, CreatedAt DESC

@@ -30,4 +30,15 @@ public interface IAppLifecycleService
     Task StartCoverUpdateAsync();
 
     void ExitApplication();
+
+    /// <summary>Shuts down the current instance and launches it again after it exits.</summary>
+    void RestartApplication()
+    {
+    }
+
+    /// <summary>Checks for a newer release; if available applies the cover update and restarts, otherwise just restarts.</summary>
+    Task RestartAndUpdateAsync()
+    {
+        return Task.CompletedTask;
+    }
 }

@@ -43,9 +43,26 @@ public sealed partial class ClipboardOverlayViewModel
         }
     }
 
+    public string NewSnippetGroup
+    {
+        get => _newSnippetGroup;
+        set
+        {
+            value ??= "";
+            if (_newSnippetGroup == value)
+            {
+                return;
+            }
+
+            _newSnippetGroup = value;
+            OnPropertyChanged();
+        }
+    }
+
     public void OpenSnippetEditor()
     {
         NewSnippetText = "";
+        NewSnippetGroup = "";
         IsSnippetEditorOpen = true;
     }
 
@@ -56,7 +73,7 @@ public sealed partial class ClipboardOverlayViewModel
 
     public async Task<bool> SaveSnippetAsync()
     {
-        var item = await _clipboardService.AddSnippetAsync(NewSnippetText, CancellationToken.None);
+        var item = await _clipboardService.AddSnippetAsync(NewSnippetText, NewSnippetGroup, CancellationToken.None);
         if (item is null)
         {
             StatusText = "片段内容不能为空";

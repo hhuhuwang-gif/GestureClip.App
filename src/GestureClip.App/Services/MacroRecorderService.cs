@@ -59,6 +59,7 @@ public sealed partial class MacroRecorderService(IMacroCapture capture, MacroPla
             Notify(nameof(CanPlay));
             Notify(nameof(CanManageSelection));
             if (changed && settings is not null) _ = PersistLastSelectedPathAsync(settings, value);
+            if (changed && !_transition) RequestLoadEditingMacro();
         }
     }
 
@@ -325,6 +326,7 @@ public sealed partial class MacroRecorderService(IMacroCapture capture, MacroPla
     {
         UpdateTimer();
         foreach (var property in new[] { nameof(CanSaveRecording), nameof(IsRecording), nameof(IsPlaying), nameof(CanRecord), nameof(CanPlay), nameof(CanChoose), nameof(CanManageSelection), nameof(CanStop), nameof(ToggleText), nameof(ElapsedText) }) Notify(property);
+        NotifyStepEditingState();
     }
 
     public async Task RefreshFilesAsync()
@@ -334,8 +336,17 @@ public sealed partial class MacroRecorderService(IMacroCapture capture, MacroPla
         Files.Clear();
         foreach (var entry in entries) Files.Add(entry);
         _invalidCount = invalidPaths.Count;
-        SelectedPath = entries.Any(entry => entry.Path == selected) ? selected : entries.FirstOrDefault()?.Path;
+        _suppressEditingLoad = true;
+        try
+        {
+            SelectedPath = entries.Any(entry => entry.Path == selected) ? selected : entries.FirstOrDefault()?.Path;
+        }
+        finally
+        {
+            _suppressEditingLoad = false;
+        }
         Notify(nameof(LibrarySummary));
+        await LoadEditingMacroAsync();
         if (_invalidCount > 0) SetStatus($"已跳过 {_invalidCount} 个无法读取的宏文件，可打开宏文件夹检查。");
     }
 

@@ -8,7 +8,7 @@ namespace GestureClip.Features.Clipboard;
 /// </summary>
 public static partial class SnippetTemplate
 {
-    [GeneratedRegex(@"\{(date|time|datetime|year|month|day|weekday)\}", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\{(date|time|datetime|year|month|day|weekday|timestamp|iso|uuid|random(?::(\d+))?)\}", RegexOptions.IgnoreCase)]
     private static partial Regex VariablePattern();
 
     private static readonly string[] WeekdayNames = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
@@ -37,7 +37,30 @@ public static partial class SnippetTemplate
             "month" => local.Month.ToString("00"),
             "day" => local.Day.ToString("00"),
             "weekday" => WeekdayNames[(int)local.DayOfWeek],
+            "timestamp" => local.ToUnixTimeSeconds().ToString(),
+            "iso" => local.ToString("yyyy-MM-ddTHH:mm:sszzz"),
+            "uuid" => Guid.NewGuid().ToString(),
+            "random" => Random.Shared.Next(0, 1000000).ToString("D6"),
+            _ when match.Value.StartsWith("{random:", StringComparison.OrdinalIgnoreCase) =>
+                ExpandRandom(match.Groups[2].Value),
             _ => match.Value
         });
+    }
+
+    private static string ExpandRandom(string digitsText)
+    {
+        if (!int.TryParse(digitsText, out var digits))
+        {
+            return "{" + "random:" + digitsText + "}";
+        }
+
+        digits = Math.Clamp(digits, 1, 12);
+        var builder = new System.Text.StringBuilder(digits);
+        for (var index = 0; index < digits; index++)
+        {
+            builder.Append((char)('0' + Random.Shared.Next(0, 10)));
+        }
+
+        return builder.ToString();
     }
 }

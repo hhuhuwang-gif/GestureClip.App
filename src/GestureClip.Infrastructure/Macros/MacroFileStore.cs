@@ -44,6 +44,76 @@ public sealed class MacroFileStore(AppPathProvider paths)
         }
     }
 
+    /// <summary>Overwrites an existing library macro (used after editing recorded steps).</summary>
+    public async Task SaveExistingAsync(string path, RecordedMacro macro)
+    {
+        var target = EnsureLibraryPath(path);
+        macro.Validate();
+        await WriteAtomicAsync(target, macro);
+    }
+
+    private static async Task WriteAtomicAsync(string target, RecordedMacro macro)
+    {
+        var temporary = target + ".tmp";
+        try
+        {
+            await using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None,
+                             bufferSize: 4096, useAsync: true))
+                await JsonSerializer.SerializeAsync(stream, macro);
+            File.Move(temporary, target, overwrite: true);
+        }
+        catch
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+            throw;
+        }
+    }
+
+    /// <summary>Reads every readable macro in the library (corrupt files are skipped).</summary>
+    public async Task<IReadOnlyList<RecordedMacro>> ReadAllAsync(CancellationToken cancellationToken = default)
+    {
+        var macros = new List<RecordedMacro>();
+        foreach (var path in ListFiles())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                macros.Add(await LoadAsync(path).ConfigureAwait(false));
+            }
+            catch (Exception)
+            {
+                // Corrupt or unsupported macro file: skip so one bad file cannot block export.
+            }
+        }
+
+        return macros;
+    }
+
+    /// <summary>Imports macros as new library files, skipping files whose name and events already exist.</summary>
+    public async Task<int> ImportAsync(IReadOnlyList<RecordedMacro> macros, CancellationToken cancellationToken = default)
+    {
+        var existing = await ReadAllAsync(cancellationToken).ConfigureAwait(false);
+        var signatures = existing.Select(BuildSignature).ToHashSet(StringComparer.Ordinal);
+        var imported = 0;
+        foreach (var macro in macros)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            macro.Validate();
+            if (!signatures.Add(BuildSignature(macro)))
+            {
+                continue;
+            }
+
+            await SaveAsync(macro).ConfigureAwait(false);
+            imported++;
+        }
+
+        return imported;
+    }
+
+    private static string BuildSignature(RecordedMacro macro)
+        => macro.Name + "|" + JsonSerializer.Serialize(macro.Events);
+
     public void Delete(string path)
     {
         var target = EnsureLibraryPath(path);

@@ -22,7 +22,9 @@ public sealed record ClipboardItem(
     /// UI-only: marked when user copied this item from the overlay this session.
     /// Not persisted; used so multi-select copy can show which rows were already handled.
     /// </summary>
-    bool IsSessionCopied = false)
+    bool IsSessionCopied = false,
+    /// <summary>Optional user-defined group label for favorite snippets; null means ungrouped.</summary>
+    string? SnippetGroup = null)
 {
     public bool IsText => string.Equals(ContentType, "text", StringComparison.OrdinalIgnoreCase);
 

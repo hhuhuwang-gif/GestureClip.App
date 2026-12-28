@@ -18,4 +18,5 @@ public sealed class MouseGestureDependencies
     public required IWorkstationDashboardService WorkstationDashboardService { get; init; }
     public required IWorkerLevelService WorkerLevelService { get; init; }
     public required IWorkerLevelUpService WorkerLevelUpService { get; init; }
+    public IMacroGestureController? MacroGestureController { get; init; }
 }

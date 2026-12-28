@@ -155,7 +155,10 @@ VALUES (@Id, 'text', @Text, @Text, @Hash, 'Test', 'test.exe', @Now, @Now);
             }
 
             await runner.RunAsync(connection,
-                [new SqlMigration(9, "clipboard_fts_and_pinyin", ClipboardFtsMigration.Sql)],
+                [
+                    new SqlMigration(9, "clipboard_fts_and_pinyin", ClipboardFtsMigration.Sql),
+                    new SqlMigration(11, "clipboard_snippet_group", ClipboardSnippetGroupMigration.Sql)
+                ],
                 CancellationToken.None);
             return database;
         }

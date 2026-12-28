@@ -329,6 +329,7 @@
 
                             <TextBlock Text="系统" Style="{StaticResource NavGroupTitleStyle}" />
                             <RadioButton x:Name="NavPrivacy" Content="隐私" Style="{StaticResource NavItemButtonStyle}" Tag="privacy" Checked="NavItem_Checked" />
+                            <RadioButton x:Name="NavBackup" Content="备份与维护" Style="{StaticResource NavItemButtonStyle}" Tag="backup" Checked="NavItem_Checked" />
                             <RadioButton x:Name="NavStartup" Content="自启" Style="{StaticResource NavItemButtonStyle}" Tag="startup" Checked="NavItem_Checked" />
 
                             <TextBlock Text="其他" Style="{StaticResource NavGroupTitleStyle}" />
@@ -2237,25 +2238,277 @@
 
                             <TextBlock Text="敏感内容保护" Style="{StaticResource SettingsGroupTitleStyle}" Margin="2,28,0,12" />
                             <Border Style="{StaticResource SettingsListContainerStyle}" HorizontalAlignment="Stretch">
-                                <Border Style="{StaticResource SettingsFormRowStyle}" BorderThickness="0">
-                                    <Grid HorizontalAlignment="Stretch">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
-                                            <TextBlock Text="敏感记录自动清除" FontSize="14" FontWeight="Medium" />
-                                            <TextBlock Text="密码管理器或敏感页面来源会被标记为敏感；浮层中默认遮罩，超时后自动从历史删除。"
-                                                       Style="{StaticResource MutedTextStyle}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                <StackPanel>
+                                    <Border Style="{StaticResource SettingsFormRowStyle}">
+                                        <Grid HorizontalAlignment="Stretch">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+                                                <TextBlock Text="敏感记录自动清除" FontSize="14" FontWeight="Medium" />
+                                                <TextBlock Text="密码管理器或敏感页面来源会被标记为敏感；浮层中默认遮罩，超时后自动从历史删除。"
+                                                           Style="{StaticResource MutedTextStyle}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <ComboBox Grid.Column="1"
+                                                      Width="120"
+                                                      VerticalAlignment="Center"
+                                                      ItemsSource="{Binding SensitiveAutoClearOptions}"
+                                                      SelectedItem="{Binding SelectedSensitiveAutoClearOption, Mode=TwoWay}"
+                                                      DisplayMemberPath="Label"
+                                                      ToolTip="敏感记录保留时长" />
+                                        </Grid>
+                                    </Border>
+                                    <Border Style="{StaticResource SettingsFormRowStyle}">
+                                        <Grid HorizontalAlignment="Stretch">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+                                                <TextBlock Text="识别敏感内容并跳过捕获" FontSize="14" FontWeight="Medium" />
+                                                <TextBlock Text="本地识别令牌、私钥、密码赋值、身份证号、通过 Luhn 校验的银行卡号等（包括图片 OCR 文本）；开启后跳过捕获，关闭后仅标记为敏感。"
+                                                           Style="{StaticResource MutedTextStyle}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <CheckBox Grid.Column="1" Style="{StaticResource SettingsToggleCheckBoxStyle}" VerticalAlignment="Center"
+                                                      ToolTip="识别敏感内容并跳过捕获"
+                                                      IsChecked="{Binding PrivacySuppressSensitive, Mode=TwoWay}" />
+                                        </Grid>
+                                    </Border>
+                                    <Border Style="{StaticResource SettingsFormRowStyle}" BorderThickness="0">
+                                        <Grid HorizontalAlignment="Stretch">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+                                                <TextBlock Text="密码输入窗口暂停捕获" FontSize="14" FontWeight="Medium" />
+                                                <TextBlock Text="在密码输入框、密码管理器等敏感窗口内暂停自动捕获剪贴板内容。"
+                                                           Style="{StaticResource MutedTextStyle}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <CheckBox Grid.Column="1" Style="{StaticResource SettingsToggleCheckBoxStyle}" VerticalAlignment="Center"
+                                                      ToolTip="密码输入窗口暂停捕获"
+                                                      IsChecked="{Binding PrivacySuppressPasswordFields, Mode=TwoWay}" />
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </controls:SmoothScrollViewer>
+                </TabItem>
+
+                <TabItem Header="备份与维护">
+                    <controls:SmoothScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" ClipToBounds="True">
+                        <StackPanel Margin="28,24,36,36" HorizontalAlignment="Stretch">
+                            <Border x:Name="BackupMaintenancePageIntro" Style="{StaticResource SettingsIntroCardStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="备份与维护" Style="{StaticResource SettingsIntroTitleStyle}" />
+                                    <TextBlock Text="把剪贴板历史、设置和常用语备份在本机；空间回收与重启也在这里完成。所有文件只保存在本机，不会上传。"
+                                               Style="{StaticResource SettingsPageSubtitleStyle}" />
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock x:Name="SectionBackupRestore" Text="剪贴板历史备份" Style="{StaticResource SettingsGroupTitleStyle}" Margin="2,16,0,10" />
+                            <Border Style="{StaticResource SettingsListContainerStyle}" HorizontalAlignment="Stretch">
+                                <StackPanel>
+                                    <Border Style="{StaticResource SettingsFormRowStyle}">
+                                        <StackPanel>
+                                            <WrapPanel>
+                                                <Button Content="导出备份…" Style="{StaticResource SettingsSecondaryActionButtonStyle}" Command="{Binding ExportClipboardBackupCommand}" />
+                                                <Button Content="导入备份…" Style="{StaticResource SettingsSecondaryActionButtonStyle}" Command="{Binding ImportClipboardBackupCommand}" />
+                                                <Button Content="立即执行自动备份" Style="{StaticResource SettingsSecondaryActionButtonStyle}" Command="{Binding RunAutoBackupNowCommand}" />
+                                                <Button Content="刷新列表" Style="{StaticResource SettingsSecondaryActionButtonStyle}" Command="{Binding RefreshBackupsCommand}" />
+                                            </WrapPanel>
+                                            <TextBlock Text="{Binding BackupStatusText}" Style="{StaticResource MutedTextStyle}" TextWrapping="Wrap" />
                                         </StackPanel>
-                                        <ComboBox Grid.Column="1"
-                                                  Width="120"
-                                                  VerticalAlignment="Center"
-                                                  ItemsSource="{Binding SensitiveAutoClearOptions}"
-                                                  SelectedItem="{Binding SelectedSensitiveAutoClearOption, Mode=TwoWay}"
-                                                  DisplayMemberPath="Label"
-                                                  ToolTip="敏感记录保留时长" />
-                                    </Grid>
+                                    </Border>
+                                    <Border Style="{StaticResource SettingsFormRowStyle}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Margin="0,0,16,0">
+                                                <TextBlock Text="自动备份" FontSize="14" FontWeight="Medium" />
+                                                <TextBlock Text="启动时检查并按照间隔把全部剪贴板历史压缩备份到本机 backups 文件夹，超过保留份数时删除最旧的自动备份。"
+                                                           Style="{StaticResource MutedTextStyle}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <CheckBox Grid.Column="1" Style="{StaticResource SettingsToggleCheckBoxStyle}" VerticalAlignment="Center"
+                                                      ToolTip="启用剪贴板自动备份"
+                                                      IsChecked="{Binding ClipboardAutoBackupEnabled, Mode=TwoWay}" />
+                                        </Grid>
+                                    </Border>
+                                    <Border Style="{StaticResource SettingsFormRowStyle}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Margin="0,0,16,0">
+                                                <TextBlock Text="备份间隔与保留份数" FontSize="14" FontWeight="Medium" />
+                                                <TextBlock Text="间隔 1-168 小时；保留 1-100 份自动备份。导入备份时会跳过已存在的记录，不会删除现有历史。"
+                                                           Style="{StaticResource MutedTextStyle}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <ComboBox Width="88" Margin="0,0,6,0" ItemsSource="{Binding ClipboardAutoBackupIntervalOptions}"
+                                                          SelectedItem="{Binding ClipboardAutoBackupIntervalHours, Mode=TwoWay}" ToolTip="自动备份间隔（小时）" />
+                                                <TextBlock Text="小时" VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{DynamicResource BrushTextSecondary}" />
+                                                <ComboBox Width="80" Margin="0,0,6,0" ItemsSource="{Binding ClipboardAutoBackupKeepOptions}"
+                                                          SelectedItem="{Binding ClipboardAutoBackupKeepCount, Mode=TwoWay}" ToolTip="保留自动备份份数" />
+                                                <TextBlock Text="份" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextSecondary}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                    <Border Style="{StaticResource SettingsFormRowStyle}" BorderThickness="0">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding BackupDirectoryText}" Style="{StaticResource MutedTextStyle}" FontSize="12" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding BackupCountText}" FontSize="12" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,4,0,6" />
+                                            <ScrollViewer MaxHeight="132" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                                <ItemsControl ItemsSource="{Binding Backups}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock Text="{Binding DisplayText}" ToolTip="{Binding FilePath}" FontSize="12"
+                                                                       TextTrimming="CharacterEllipsis" Margin="0,2,0,2"
+                                                                       Foreground="{DynamicResource BrushTextSecondary}" />
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </ScrollViewer>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock x:Name="SectionConfigPackage" Text="整包配置迁移" Style="{StaticResource SettingsGroupTitleStyle}" Margin="2,28,0,10" />
+                            <Border Style="{StaticResource SettingsListContainerStyle}" HorizontalAlignment="Stretch">
+                                <Border Style="{StaticResource SettingsFormRowStyle}" BorderThickness="0">
+                                    <StackPanel>
+                                        <WrapPanel>
+                                            <Button Content="导出整包配置…" Style="{StaticResource SettingsSecondaryActionButtonStyle}" Command="{Binding ExportConfigPackageCommand}" />
+                                            <Button Content="导入整包配置…" Style="{StaticResource SettingsSecondaryActionButtonStyle}" Command="{Binding ImportConfigPackageCommand}" />
+                                        </WrapPanel>
+                                        <TextBlock Text="{Binding ConfigPackageStatusText}" Style="{StaticResource MutedTextStyle}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                                        <TextBlock Text="配置包格式 GestureClip.ConfigPackage v1，外层带 SHA-256 校验；导入前会校验并显示数量，经确认后恢复设置、合并屏蔽名单、操作宏与常用语。"
+                                                   Style="{StaticResource MutedTextStyle}" FontSize="12" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+                            </Border>
+
+                            <TextBlock x:Name="SectionSnippetLibrary" Text="常用语库" Style="{StaticResource SettingsGroupTitleStyle}" Margin="2,28,0,10" />
+                            <Border Style="{StaticResource SettingsListContainerStyle}" HorizontalAlignment="Stretch">
+                                <Border Style="{StaticResource SettingsFormRowStyle}" BorderThickness="0">
+                                    <StackPanel>
+                                        <TextBlock Text="模板变量：{date} {time} {datetime} {year} {month} {day} {weekday} {timestamp} {iso} {uuid} {random} {random:N}（N 为 1-12 位），粘贴时自动展开，未知变量保持原样。"
+                                                   Style="{StaticResource MutedTextStyle}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10" />
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="160" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Grid.Column="0" Text="{Binding NewSnippetText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                     MinHeight="36" VerticalContentAlignment="Center" Margin="0,0,8,0"
+                                                     ToolTip="常用语内容，支持模板变量" AutomationProperties.Name="新常用语内容" />
+                                            <TextBlock Grid.Column="1" Text="分组" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,8,0" />
+                                            <TextBox Grid.Column="2" Text="{Binding NewSnippetGroup, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                     MinHeight="36" VerticalContentAlignment="Center" Margin="0,0,8,0"
+                                                     ToolTip="可选，例如：客服 / 工作" AutomationProperties.Name="新常用语分组" />
+                                            <Button Grid.Column="3" Content="新建常用语" Style="{StaticResource SettingsPrimaryActionButtonStyle}"
+                                                    Margin="0" VerticalAlignment="Center" Command="{Binding AddSnippetCommand}" />
+                                        </Grid>
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="160" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Grid.Column="0" Text="{Binding SnippetSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                     MinHeight="34" VerticalContentAlignment="Center" Margin="0,0,8,0"
+                                                     ToolTip="按内容或分组搜索常用语" AutomationProperties.Name="搜索常用语" />
+                                            <ComboBox Grid.Column="1" ItemsSource="{Binding SnippetGroupFilters}" SelectedItem="{Binding SelectedSnippetGroupFilter, Mode=TwoWay}"
+                                                      MinHeight="34" VerticalContentAlignment="Center" Margin="0,0,8,0" ToolTip="按分组筛选" />
+                                            <Button Grid.Column="2" Content="清除筛选" Style="{StaticResource SettingsSecondaryActionButtonStyle}"
+                                                    Width="92" Margin="0,0,8,0" Command="{Binding ClearSnippetFiltersCommand}" />
+                                            <Button Grid.Column="3" Content="刷新" Style="{StaticResource SettingsSecondaryActionButtonStyle}"
+                                                    Width="72" Margin="0" Command="{Binding RefreshSnippetsCommand}" />
+                                        </Grid>
+                                        <TextBlock Text="{Binding SnippetLibraryStatusText}" Style="{StaticResource MutedTextStyle}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding SnippetLibrarySummaryText}" FontSize="12" Foreground="{DynamicResource BrushTextSecondary}"
+                                                   TextWrapping="Wrap" Margin="0,4,0,8" />
+                                        <ScrollViewer MaxHeight="340" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                            <ItemsControl ItemsSource="{Binding SnippetLibraryItems}" HorizontalContentAlignment="Stretch">
+                                                <ItemsControl.ItemContainerStyle>
+                                                    <Style TargetType="ContentPresenter">
+                                                        <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                                    </Style>
+                                                </ItemsControl.ItemContainerStyle>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Style="{StaticResource SettingsFormRowStyle}" Padding="16,12">
+                                                            <StackPanel>
+                                                                <TextBox Text="{Binding EditText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                                         TextWrapping="Wrap" AcceptsReturn="True" MinHeight="36" MaxHeight="96"
+                                                                         VerticalScrollBarVisibility="Auto" ToolTip="常用语内容，支持模板变量" />
+                                                                <Grid Margin="0,8,0,0">
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="Auto" />
+                                                                        <ColumnDefinition Width="160" />
+                                                                        <ColumnDefinition Width="*" />
+                                                                        <ColumnDefinition Width="Auto" />
+                                                                        <ColumnDefinition Width="Auto" />
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <TextBlock Text="分组" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,8,0" />
+                                                                    <TextBox Grid.Column="1" Text="{Binding EditGroup, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                                             MinHeight="32" VerticalContentAlignment="Center" Margin="0,0,12,0"
+                                                                             ToolTip="留空表示未分组" />
+                                                                    <TextBlock Grid.Column="2" Text="{Binding UpdatedAtText}" VerticalAlignment="Center"
+                                                                               Foreground="{DynamicResource BrushTextMuted}" FontSize="11" Margin="0,0,8,0" />
+                                                                    <Button Grid.Column="3" Content="保存" Style="{StaticResource SettingsSecondaryActionButtonStyle}"
+                                                                            Width="64" Margin="0,0,8,0" Command="{Binding SaveCommand}" />
+                                                                    <Button Grid.Column="4" Content="移出常用语库" Style="{StaticResource SettingsDangerTextButtonStyle}"
+                                                                            Padding="12,0" Command="{Binding RemoveCommand}" />
+                                                                </Grid>
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                    </StackPanel>
+                                </Border>
+                            </Border>
+
+                            <TextBlock x:Name="SectionDatabaseMaintenance" Text="数据库维护" Style="{StaticResource SettingsGroupTitleStyle}" Margin="2,28,0,10" />
+                            <Border Style="{StaticResource SettingsListContainerStyle}" HorizontalAlignment="Stretch">
+                                <Border Style="{StaticResource SettingsFormRowStyle}" BorderThickness="0">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding DatabaseSummaryText}" FontSize="13" Foreground="{DynamicResource BrushTextPrimary}"
+                                                   TextWrapping="Wrap" Margin="0,0,0,10" />
+                                        <WrapPanel>
+                                            <Button Content="刷新状态" Style="{StaticResource SettingsSecondaryActionButtonStyle}" Command="{Binding RefreshDatabaseSnapshotCommand}" />
+                                            <Button Content="WAL 检查点" Style="{StaticResource SettingsSecondaryActionButtonStyle}" Command="{Binding CheckpointDatabaseCommand}" />
+                                            <Button Content="整理数据库（VACUUM）" Style="{StaticResource SettingsDangerTextButtonStyle}"
+                                                    Margin="0,0,8,8" Padding="12,0" Command="{Binding VacuumDatabaseCommand}" />
+                                        </WrapPanel>
+                                        <TextBlock Text="{Binding DatabaseStatusText}" Style="{StaticResource MutedTextStyle}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+                            </Border>
+
+                            <TextBlock x:Name="SectionRestartUpdate" Text="重启与更新" Style="{StaticResource SettingsGroupTitleStyle}" Margin="2,28,0,10" />
+                            <Border Style="{StaticResource SettingsListContainerStyle}" HorizontalAlignment="Stretch">
+                                <Border Style="{StaticResource SettingsFormRowStyle}" BorderThickness="0">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding RestartStatusText}" Style="{StaticResource MutedTextStyle}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                                        <WrapPanel>
+                                            <Button Content="重启 GestureClip" Style="{StaticResource SettingsSecondaryActionButtonStyle}" Command="{Binding RestartApplicationCommand}" />
+                                            <Button Content="重启并更新…" Style="{StaticResource SettingsPrimaryActionButtonStyle}" Command="{Binding RestartAndUpdateCommand}" />
+                                        </WrapPanel>
+                                        <TextBlock Text="重启并更新在托盘菜单与这里都可以触发，执行前会弹出确认；有更新时下载校验并覆盖安装，已是最新版本时仅重启。"
+                                                   Style="{StaticResource MutedTextStyle}" FontSize="12" TextWrapping="Wrap" />
+                                    </StackPanel>
                                 </Border>
                             </Border>
                         </StackPanel>

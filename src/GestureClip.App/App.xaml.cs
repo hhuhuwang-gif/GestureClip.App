@@ -242,6 +242,50 @@ public partial class App : System.Windows.Application
         {
             logger.LogError(ex, "WorkBear daily report service failed to start.");
         }
+
+        _ = RunClipboardAutoBackupLoopAsync(logger);
+    }
+
+    private async Task RunClipboardAutoBackupLoopAsync(ILogger logger)
+    {
+        try
+        {
+            var backupService = _serviceProvider?.GetService<IClipboardBackupService>();
+            if (backupService is null)
+            {
+                return;
+            }
+
+            await TryRunClipboardAutoBackupAsync(backupService, logger);
+            using var timer = new PeriodicTimer(TimeSpan.FromMinutes(30));
+            while (await timer.WaitForNextTickAsync())
+            {
+                await TryRunClipboardAutoBackupAsync(backupService, logger);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Clipboard auto backup loop stopped.");
+        }
+    }
+
+    private static async Task TryRunClipboardAutoBackupAsync(IClipboardBackupService backupService, ILogger logger)
+    {
+        try
+        {
+            var result = await backupService.RunAutoBackupIfDueAsync(CancellationToken.None);
+            if (result.Ran)
+            {
+                logger.LogInformation(
+                    "Clipboard auto backup finished. Exported={Exported}, RemovedOld={RemovedOld}",
+                    result.Exported,
+                    result.RemovedOld);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Clipboard auto backup check failed.");
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)
