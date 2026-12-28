@@ -36,6 +36,13 @@ jobs:
           . .\scripts\build-common.ps1
           Invoke-DotNetTests (Get-DotNetSdk) @('test', '.\GestureClip.sln', '-c', 'Release', '--no-build', '--no-restore', '--verbosity', 'normal')
 
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Test native core
+        working-directory: native/gestureclip-core
+        run: cargo test --locked
+
       - name: Test release and installer tools
         shell: powershell
         run: |

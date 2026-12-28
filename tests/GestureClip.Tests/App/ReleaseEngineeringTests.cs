@@ -90,6 +90,17 @@ public sealed class ReleaseEngineeringTests
     }
 
     [Fact]
+    public void CI_runs_dotnet_and_rust_tests()
+    {
+        var ci = File.ReadAllText(FindRepositoryFile(".github", "workflows", "ci.yml"));
+
+        Assert.Contains("Invoke-DotNetTests", ci);
+        Assert.Contains("dtolnay/rust-toolchain@stable", ci);
+        Assert.Contains("working-directory: native/gestureclip-core", ci);
+        Assert.Contains("cargo test --locked", ci);
+    }
+
+    [Fact]
     public void Release_documents_describe_cover_update_and_local_data()
     {
         var readme = File.ReadAllText(FindRepositoryFile("README.md"));
