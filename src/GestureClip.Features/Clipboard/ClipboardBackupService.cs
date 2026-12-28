@@ -19,6 +19,7 @@ public sealed class ClipboardBackupService : IClipboardBackupService
     private readonly ISettingsService _settingsService;
     private readonly AppPathProvider _paths;
     private readonly ILogger<ClipboardBackupService> _logger;
+    private readonly SemaphoreSlim _autoBackupGate = new(1, 1);
 
     public ClipboardBackupService(
         IClipboardService clipboardService,
@@ -76,7 +77,14 @@ public sealed class ClipboardBackupService : IClipboardBackupService
         {
             if (File.Exists(temporary))
             {
-                File.Delete(temporary);
+                try
+                {
+                    File.Delete(temporary);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogDebug(ex, "Failed to delete temporary clipboard backup file.");
+                }
             }
 
             throw;
@@ -133,6 +141,19 @@ public sealed class ClipboardBackupService : IClipboardBackupService
     }
 
     public async Task<ClipboardAutoBackupResult> RunAutoBackupIfDueAsync(CancellationToken cancellationToken)
+    {
+        await _autoBackupGate.WaitAsync(cancellationToken);
+        try
+        {
+            return await RunAutoBackupIfDueCoreAsync(cancellationToken);
+        }
+        finally
+        {
+            _autoBackupGate.Release();
+        }
+    }
+
+    private async Task<ClipboardAutoBackupResult> RunAutoBackupIfDueCoreAsync(CancellationToken cancellationToken)
     {
         if (!_settingsService.Get(SettingKeys.ClipboardAutoBackupEnabled, true))
         {

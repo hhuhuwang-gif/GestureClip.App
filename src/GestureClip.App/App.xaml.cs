@@ -18,6 +18,8 @@ public partial class App : System.Windows.Application
     private ServiceProvider? _serviceProvider;
     private SingleInstanceService? _singleInstanceService;
     private TrayIconService? _trayIconService;
+    private readonly CancellationTokenSource _autoBackupCancellation = new();
+    private Task? _autoBackupLoopTask;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -243,10 +245,11 @@ public partial class App : System.Windows.Application
             logger.LogError(ex, "WorkBear daily report service failed to start.");
         }
 
-        _ = RunClipboardAutoBackupLoopAsync(logger);
+        _autoBackupLoopTask = Task.Run(
+            () => RunClipboardAutoBackupLoopAsync(logger, _autoBackupCancellation.Token));
     }
 
-    private async Task RunClipboardAutoBackupLoopAsync(ILogger logger)
+    private async Task RunClipboardAutoBackupLoopAsync(ILogger logger, CancellationToken cancellationToken)
     {
         try
         {
@@ -256,12 +259,16 @@ public partial class App : System.Windows.Application
                 return;
             }
 
-            await TryRunClipboardAutoBackupAsync(backupService, logger);
+            await TryRunClipboardAutoBackupAsync(backupService, logger, cancellationToken);
             using var timer = new PeriodicTimer(TimeSpan.FromMinutes(30));
-            while (await timer.WaitForNextTickAsync())
+            while (await timer.WaitForNextTickAsync(cancellationToken))
             {
-                await TryRunClipboardAutoBackupAsync(backupService, logger);
+                await TryRunClipboardAutoBackupAsync(backupService, logger, cancellationToken);
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            logger.LogDebug("Clipboard auto backup loop canceled.");
         }
         catch (Exception ex)
         {
@@ -269,11 +276,14 @@ public partial class App : System.Windows.Application
         }
     }
 
-    private static async Task TryRunClipboardAutoBackupAsync(IClipboardBackupService backupService, ILogger logger)
+    private static async Task TryRunClipboardAutoBackupAsync(
+        IClipboardBackupService backupService,
+        ILogger logger,
+        CancellationToken cancellationToken)
     {
         try
         {
-            var result = await backupService.RunAutoBackupIfDueAsync(CancellationToken.None);
+            var result = await backupService.RunAutoBackupIfDueAsync(cancellationToken);
             if (result.Ran)
             {
                 logger.LogInformation(
@@ -281,6 +291,9 @@ public partial class App : System.Windows.Application
                     result.Exported,
                     result.RemovedOld);
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
         }
         catch (Exception ex)
         {
@@ -290,6 +303,15 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _autoBackupCancellation.Cancel();
+        try
+        {
+            _autoBackupLoopTask?.WaitAsync(TimeSpan.FromSeconds(2)).GetAwaiter().GetResult();
+        }
+        catch (Exception)
+        {
+        }
+
         var lifecycle = _serviceProvider?.GetService<AppLifecycleService>();
         if (lifecycle?.RuntimeStopped != true)
         {
@@ -305,6 +327,7 @@ public partial class App : System.Windows.Application
 
         _serviceProvider?.GetService<ILogger<App>>()?.LogInformation("GestureClip exiting.");
         _serviceProvider?.Dispose();
+        _autoBackupCancellation.Dispose();
         _singleInstanceService?.Dispose();
         base.OnExit(e);
     }

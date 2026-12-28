@@ -101,6 +101,20 @@ public sealed class ReleaseEngineeringTests
     }
 
     [Fact]
+    public void Auto_backup_loop_runs_off_ui_thread_and_is_canceled_on_exit()
+    {
+        var app = File.ReadAllText(FindRepositoryFile("src", "GestureClip.App", "App.xaml.cs"));
+
+        Assert.Contains("Task.Run(", app);
+        Assert.Contains("RunClipboardAutoBackupLoopAsync(logger, _autoBackupCancellation.Token)", app);
+        Assert.Contains("WaitForNextTickAsync(cancellationToken)", app);
+        Assert.Contains("RunAutoBackupIfDueAsync(cancellationToken)", app);
+        Assert.Contains("_autoBackupCancellation.Cancel();", app);
+        Assert.Contains("_autoBackupLoopTask?.WaitAsync(TimeSpan.FromSeconds(2)).GetAwaiter().GetResult();", app);
+        Assert.Contains("catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)", app);
+    }
+
+    [Fact]
     public void Release_documents_describe_cover_update_and_local_data()
     {
         var readme = File.ReadAllText(FindRepositoryFile("README.md"));
