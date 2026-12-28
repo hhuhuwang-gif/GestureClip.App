@@ -2298,8 +2298,25 @@
                 </TabItem>
 
                 <TabItem Header="备份与维护">
-                    <controls:SmoothScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" ClipToBounds="True">
-                        <StackPanel Margin="28,24,36,36" HorizontalAlignment="Stretch">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border x:Name="MaintenanceBusyBanner" Grid.Row="0"
+                                Margin="28,16,36,0" Padding="14,10" CornerRadius="10"
+                                Background="{DynamicResource BrushSurface}"
+                                BorderBrush="{DynamicResource BrushPrimaryBright}"
+                                BorderThickness="1"
+                                Visibility="{Binding IsMaintenanceBusy, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                AutomationProperties.LiveSetting="Polite">
+                            <TextBlock x:Name="MaintenanceBusyHint" Text="正在执行维护操作，请稍候…"
+                                       FontSize="13" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource BrushPrimaryBright}" TextWrapping="Wrap" />
+                        </Border>
+                        <controls:SmoothScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" ClipToBounds="True">
+                            <StackPanel Margin="28,24,36,36" HorizontalAlignment="Stretch">
+                                <StackPanel IsEnabled="{Binding IsMaintenanceIdle}">
                             <Border x:Name="BackupMaintenancePageIntro" Style="{StaticResource SettingsIntroCardStyle}">
                                 <StackPanel>
                                     <TextBlock Text="备份与维护" Style="{StaticResource SettingsIntroTitleStyle}" />
@@ -2351,10 +2368,12 @@
                                             </StackPanel>
                                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                                 <ComboBox Width="88" Margin="0,0,6,0" ItemsSource="{Binding ClipboardAutoBackupIntervalOptions}"
-                                                          SelectedItem="{Binding ClipboardAutoBackupIntervalHours, Mode=TwoWay}" ToolTip="自动备份间隔（小时）" />
+                                                          SelectedItem="{Binding ClipboardAutoBackupIntervalHours, Mode=TwoWay}" ToolTip="自动备份间隔（小时）"
+                                                          AutomationProperties.Name="自动备份间隔（小时）" />
                                                 <TextBlock Text="小时" VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{DynamicResource BrushTextSecondary}" />
                                                 <ComboBox Width="80" Margin="0,0,6,0" ItemsSource="{Binding ClipboardAutoBackupKeepOptions}"
-                                                          SelectedItem="{Binding ClipboardAutoBackupKeepCount, Mode=TwoWay}" ToolTip="保留自动备份份数" />
+                                                          SelectedItem="{Binding ClipboardAutoBackupKeepCount, Mode=TwoWay}" ToolTip="保留自动备份份数"
+                                                          AutomationProperties.Name="保留自动备份份数" />
                                                 <TextBlock Text="份" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextSecondary}" />
                                             </StackPanel>
                                         </Grid>
@@ -2428,7 +2447,8 @@
                                                      MinHeight="34" VerticalContentAlignment="Center" Margin="0,0,8,0"
                                                      ToolTip="按内容或分组搜索常用语" AutomationProperties.Name="搜索常用语" />
                                             <ComboBox Grid.Column="1" ItemsSource="{Binding SnippetGroupFilters}" SelectedItem="{Binding SelectedSnippetGroupFilter, Mode=TwoWay}"
-                                                      MinHeight="34" VerticalContentAlignment="Center" Margin="0,0,8,0" ToolTip="按分组筛选" />
+                                                      MinHeight="34" VerticalContentAlignment="Center" Margin="0,0,8,0" ToolTip="按分组筛选"
+                                                      AutomationProperties.Name="常用语分组筛选" />
                                             <Button Grid.Column="2" Content="清除筛选" Style="{StaticResource SettingsSecondaryActionButtonStyle}"
                                                     Width="92" Margin="0,0,8,0" Command="{Binding ClearSnippetFiltersCommand}" />
                                             <Button Grid.Column="3" Content="刷新" Style="{StaticResource SettingsSecondaryActionButtonStyle}"
@@ -2450,7 +2470,8 @@
                                                             <StackPanel>
                                                                 <TextBox Text="{Binding EditText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                                          TextWrapping="Wrap" AcceptsReturn="True" MinHeight="36" MaxHeight="96"
-                                                                         VerticalScrollBarVisibility="Auto" ToolTip="常用语内容，支持模板变量" />
+                                                                         VerticalScrollBarVisibility="Auto" ToolTip="常用语内容，支持模板变量"
+                                                                         AutomationProperties.Name="常用语内容" />
                                                                 <Grid Margin="0,8,0,0">
                                                                     <Grid.ColumnDefinitions>
                                                                         <ColumnDefinition Width="Auto" />
@@ -2462,7 +2483,7 @@
                                                                     <TextBlock Text="分组" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,8,0" />
                                                                     <TextBox Grid.Column="1" Text="{Binding EditGroup, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                                              MinHeight="32" VerticalContentAlignment="Center" Margin="0,0,12,0"
-                                                                             ToolTip="留空表示未分组" />
+                                                                             ToolTip="留空表示未分组" AutomationProperties.Name="常用语分组" />
                                                                     <TextBlock Grid.Column="2" Text="{Binding UpdatedAtText}" VerticalAlignment="Center"
                                                                                Foreground="{DynamicResource BrushTextMuted}" FontSize="11" Margin="0,0,8,0" />
                                                                     <Button Grid.Column="3" Content="保存" Style="{StaticResource SettingsSecondaryActionButtonStyle}"
@@ -2511,8 +2532,10 @@
                                     </StackPanel>
                                 </Border>
                             </Border>
-                        </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
                     </controls:SmoothScrollViewer>
+                    </Grid>
                 </TabItem>
 
                 <TabItem Header="自启">

@@ -327,29 +327,79 @@ public sealed partial class SettingsViewModel
 
             _isMaintenanceBusy = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(IsMaintenanceIdle));
+        }
+    }
+
+    public bool IsMaintenanceIdle => !_isMaintenanceBusy;
+
+    private bool TryBeginMaintenance()
+    {
+        if (_isMaintenanceBusy)
+        {
+            return false;
+        }
+
+        IsMaintenanceBusy = true;
+        return true;
+    }
+
+    private void EndMaintenance() => IsMaintenanceBusy = false;
+
+    private void RunMaintenance(Action action)
+    {
+        if (!TryBeginMaintenance())
+        {
+            return;
+        }
+
+        try
+        {
+            action();
+        }
+        finally
+        {
+            EndMaintenance();
+        }
+    }
+
+    private async Task RunMaintenanceAsync(Func<Task> action)
+    {
+        if (!TryBeginMaintenance())
+        {
+            return;
+        }
+
+        try
+        {
+            await action();
+        }
+        finally
+        {
+            EndMaintenance();
         }
     }
 
     private void InitializeMaintenance()
     {
-        ExportClipboardBackupCommand = new AsyncRelayCommand(_ => ExportClipboardBackupAsync());
-        ImportClipboardBackupCommand = new AsyncRelayCommand(_ => ImportClipboardBackupAsync());
-        RunAutoBackupNowCommand = new AsyncRelayCommand(_ => RunAutoBackupNowAsync());
-        RefreshBackupsCommand = new RelayCommand(_ => RefreshBackups());
-        ExportConfigPackageCommand = new AsyncRelayCommand(_ => ExportConfigPackageAsync());
-        ImportConfigPackageCommand = new AsyncRelayCommand(_ => ImportConfigPackageAsync());
-        AddSnippetCommand = new AsyncRelayCommand(_ => AddSnippetAsync());
-        RefreshSnippetsCommand = new AsyncRelayCommand(_ => LoadSnippetLibraryAsync());
+        ExportClipboardBackupCommand = new AsyncRelayCommand(_ => RunMaintenanceAsync(ExportClipboardBackupAsync));
+        ImportClipboardBackupCommand = new AsyncRelayCommand(_ => RunMaintenanceAsync(ImportClipboardBackupAsync));
+        RunAutoBackupNowCommand = new AsyncRelayCommand(_ => RunMaintenanceAsync(RunAutoBackupNowAsync));
+        RefreshBackupsCommand = new RelayCommand(_ => RunMaintenance(RefreshBackups));
+        ExportConfigPackageCommand = new AsyncRelayCommand(_ => RunMaintenanceAsync(ExportConfigPackageAsync));
+        ImportConfigPackageCommand = new AsyncRelayCommand(_ => RunMaintenanceAsync(ImportConfigPackageAsync));
+        AddSnippetCommand = new AsyncRelayCommand(_ => RunMaintenanceAsync(AddSnippetAsync));
+        RefreshSnippetsCommand = new AsyncRelayCommand(_ => RunMaintenanceAsync(LoadSnippetLibraryAsync));
         ClearSnippetFiltersCommand = new RelayCommand(_ =>
         {
             SnippetSearchText = "";
             SelectedSnippetGroupFilter = AllSnippetGroups;
         });
-        RefreshDatabaseSnapshotCommand = new AsyncRelayCommand(_ => RefreshDatabaseSnapshotAsync());
-        CheckpointDatabaseCommand = new AsyncRelayCommand(_ => CheckpointDatabaseAsync());
-        VacuumDatabaseCommand = new AsyncRelayCommand(_ => VacuumDatabaseAsync());
-        RestartApplicationCommand = new RelayCommand(_ => RestartApplication());
-        RestartAndUpdateCommand = new AsyncRelayCommand(_ => RestartAndUpdateAsync());
+        RefreshDatabaseSnapshotCommand = new AsyncRelayCommand(_ => RunMaintenanceAsync(RefreshDatabaseSnapshotAsync));
+        CheckpointDatabaseCommand = new AsyncRelayCommand(_ => RunMaintenanceAsync(CheckpointDatabaseAsync));
+        VacuumDatabaseCommand = new AsyncRelayCommand(_ => RunMaintenanceAsync(VacuumDatabaseAsync));
+        RestartApplicationCommand = new RelayCommand(_ => RunMaintenance(RestartApplication));
+        RestartAndUpdateCommand = new AsyncRelayCommand(_ => RunMaintenanceAsync(RestartAndUpdateAsync));
         _ = LoadMaintenanceStateAsync();
     }
 
@@ -587,7 +637,10 @@ public sealed partial class SettingsViewModel
                          .Where(item => item.IsText && item.IsFavorite && !string.IsNullOrWhiteSpace(item.TextContent))
                          .OrderByDescending(item => item.UpdatedAt))
             {
-                _allSnippetItems.Add(new SnippetLibraryItemViewModel(item, SaveSnippetItemAsync, RemoveSnippetItemAsync));
+                _allSnippetItems.Add(new SnippetLibraryItemViewModel(
+                    item,
+                    itemToSave => RunMaintenanceAsync(() => SaveSnippetItemAsync(itemToSave)),
+                    itemToRemove => RunMaintenanceAsync(() => RemoveSnippetItemAsync(itemToRemove))));
             }
 
             RebuildSnippetGroupFilters();
@@ -768,12 +821,6 @@ public sealed partial class SettingsViewModel
             return;
         }
 
-        if (IsMaintenanceBusy)
-        {
-            return;
-        }
-
-        IsMaintenanceBusy = true;
         DatabaseStatusText = "正在执行 WAL 检查点…";
         try
         {
@@ -786,10 +833,6 @@ public sealed partial class SettingsViewModel
         {
             DatabaseStatusText = $"WAL 检查点失败：{ex.Message}";
         }
-        finally
-        {
-            IsMaintenanceBusy = false;
-        }
     }
 
     private async Task VacuumDatabaseAsync()
@@ -797,11 +840,6 @@ public sealed partial class SettingsViewModel
         if (_databaseMaintenanceService is null)
         {
             DatabaseStatusText = "当前环境未提供数据库维护服务。";
-            return;
-        }
-
-        if (IsMaintenanceBusy)
-        {
             return;
         }
 
@@ -813,7 +851,6 @@ public sealed partial class SettingsViewModel
             return;
         }
 
-        IsMaintenanceBusy = true;
         DatabaseStatusText = "正在整理数据库，请稍候…";
         try
         {
@@ -825,10 +862,6 @@ public sealed partial class SettingsViewModel
         catch (Exception ex)
         {
             DatabaseStatusText = $"数据库整理失败：{ex.Message}";
-        }
-        finally
-        {
-            IsMaintenanceBusy = false;
         }
     }
 
@@ -849,7 +882,14 @@ public sealed partial class SettingsViewModel
         }
 
         RestartStatusText = "正在重启 GestureClip…";
-        _appLifecycleService.RestartApplication();
+        try
+        {
+            _appLifecycleService.RestartApplication();
+        }
+        catch (Exception ex)
+        {
+            RestartStatusText = $"重启失败：{ex.Message}";
+        }
     }
 
     private async Task RestartAndUpdateAsync()

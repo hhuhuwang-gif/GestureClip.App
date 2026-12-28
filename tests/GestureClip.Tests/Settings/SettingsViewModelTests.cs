@@ -1,7 +1,9 @@
 using GestureClip.App.ViewModels;
 using GestureClip.Core.Abstractions;
 using GestureClip.Core.Clipboard;
+using GestureClip.Core.Configuration;
 using GestureClip.Core.Diagnostics;
+using GestureClip.Core.Maintenance;
 using GestureClip.Core.Gestures;
 using GestureClip.Core.Hotkeys;
 using GestureClip.Core.Privacy;
@@ -827,6 +829,108 @@ public sealed class SettingsViewModelTests
         Assert.Equal("13:00", viewModel.WorkstationLunchEndTime);
         Assert.Equal("1,2,3,4,5", viewModel.WorkstationWorkdays);
     }
+    [Fact]
+    public async Task Maintenance_commands_are_mutually_exclusive_and_busy_flag_resets()
+    {
+        var gate = new TaskCompletionSource<DatabaseMaintenanceResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var database = new FakeDatabaseMaintenanceService { CheckpointStarted = started, CheckpointHandler = gate.Task };
+        var backup = new FakeClipboardBackupService();
+        var viewModel = CreateViewModel(clipboardBackup: backup, databaseMaintenance: database);
+        await WaitForAsync(() => database.SnapshotCalls >= 1);
+
+        viewModel.CheckpointDatabaseCommand.Execute(null);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+
+        Assert.True(viewModel.IsMaintenanceBusy);
+        Assert.False(viewModel.IsMaintenanceIdle);
+        Assert.Equal("正在执行 WAL 检查点…", viewModel.DatabaseStatusText);
+
+        viewModel.RunAutoBackupNowCommand.Execute(null);
+        await Task.Delay(50);
+        Assert.Equal(0, backup.AutoBackupCalls);
+        Assert.True(viewModel.IsMaintenanceBusy);
+
+        gate.SetResult(new DatabaseMaintenanceResult("checkpoint", 1024, 1024, 0, 0, 0, 0, "WAL 检查点完成。"));
+        await WaitForAsync(() => !viewModel.IsMaintenanceBusy && viewModel.DatabaseStatusText.Contains("WAL 检查点完成"));
+
+        Assert.True(viewModel.IsMaintenanceIdle);
+        viewModel.RunAutoBackupNowCommand.Execute(null);
+        await WaitForAsync(() => backup.AutoBackupCalls == 1 && !viewModel.IsMaintenanceBusy);
+    }
+
+    [Fact]
+    public async Task Vacuum_cancelled_confirmation_leaves_busy_gate_idle()
+    {
+        var confirmation = new FakeConfirmationService { Result = false };
+        var database = new FakeDatabaseMaintenanceService();
+        var viewModel = CreateViewModel(confirmation: confirmation, databaseMaintenance: database);
+        await WaitForAsync(() => database.SnapshotCalls >= 1);
+
+        viewModel.VacuumDatabaseCommand.Execute(null);
+        await WaitForAsync(() => viewModel.DatabaseStatusText.Contains("已取消数据库整理"));
+
+        Assert.False(viewModel.IsMaintenanceBusy);
+        Assert.True(viewModel.IsMaintenanceIdle);
+        Assert.Equal(0, database.VacuumCalls);
+    }
+
+    [Fact]
+    public async Task Auto_backup_runs_under_busy_gate_and_reports_result()
+    {
+        var backup = new FakeClipboardBackupService();
+        var viewModel = CreateViewModel(clipboardBackup: backup);
+        var busyDuringRun = false;
+        backup.AutoBackupHandler = _ =>
+        {
+            busyDuringRun = viewModel.IsMaintenanceBusy;
+            return Task.FromResult(new ClipboardAutoBackupResult(true, @"C:\temp\backups\a.gcbak", 3, 1));
+        };
+
+        viewModel.RunAutoBackupNowCommand.Execute(null);
+        await WaitForAsync(() => backup.AutoBackupCalls == 1 && !viewModel.IsMaintenanceBusy);
+
+        Assert.True(busyDuringRun);
+        Assert.True(viewModel.IsMaintenanceIdle);
+        Assert.Contains("已生成自动备份", viewModel.BackupStatusText);
+        Assert.Contains("清理旧的自动备份 1 个", viewModel.BackupStatusText);
+    }
+
+    [Fact]
+    public void Restart_failure_reports_error_and_releases_busy_gate()
+    {
+        var confirmation = new FakeConfirmationService { Result = true };
+        var lifecycle = new FakeAppLifecycleService
+        {
+            RestartException = new InvalidOperationException("restart boom")
+        };
+        var viewModel = CreateViewModel(confirmation: confirmation, lifecycle: lifecycle);
+
+        viewModel.RestartApplicationCommand.Execute(null);
+
+        Assert.False(viewModel.IsMaintenanceBusy);
+        Assert.True(viewModel.IsMaintenanceIdle);
+        Assert.Contains("重启失败", viewModel.RestartStatusText);
+        Assert.Contains("restart boom", viewModel.RestartStatusText);
+    }
+
+    [Fact]
+    public async Task Restart_and_update_failure_releases_busy_gate()
+    {
+        var lifecycle = new FakeAppLifecycleService
+        {
+            RestartAndUpdateHandler = () => Task.FromException(new InvalidOperationException("update boom"))
+        };
+        var viewModel = CreateViewModel(lifecycle: lifecycle);
+
+        viewModel.RestartAndUpdateCommand.Execute(null);
+        await WaitForAsync(() => viewModel.RestartStatusText.Contains("update boom"));
+
+        Assert.False(viewModel.IsMaintenanceBusy);
+        Assert.True(viewModel.IsMaintenanceIdle);
+        Assert.Contains("重启并更新失败", viewModel.RestartStatusText);
+    }
+
     private static SettingsViewModel CreateViewModel(
         FakeClipboardRepository? repository = null,
         FakeClipboardOverlayService? overlay = null,
@@ -835,7 +939,11 @@ public sealed class SettingsViewModelTests
         FakeEdgeTriggerService? edgeTriggerService = null,
         FakeGlobalHotkeyService? hotkey = null,
         FakeWorkerLevelService? workerLevel = null,
-        GestureClip.Features.Gestures.GesturePresetProvider? gesturePresetProvider = null)
+        GestureClip.Features.Gestures.GesturePresetProvider? gesturePresetProvider = null,
+        FakeClipboardService? clipboardService = null,
+        FakeAppLifecycleService? lifecycle = null,
+        FakeClipboardBackupService? clipboardBackup = null,
+        FakeDatabaseMaintenanceService? databaseMaintenance = null)
     {
         settings ??= new FakeSettingsService();
         return new SettingsViewModel(
@@ -851,7 +959,7 @@ public sealed class SettingsViewModelTests
             new FakeForegroundAppService(),
             new FakeStartupService(),
             new FakeDiagnosticsService(),
-            new FakeClipboardService(),
+            clipboardService ?? new FakeClipboardService(),
             new FakeClipboardWriter(),
             repository ?? new FakeClipboardRepository(),
             overlay ?? new FakeClipboardOverlayService(),
@@ -859,7 +967,10 @@ public sealed class SettingsViewModelTests
             gesturePresetProvider ?? new GestureClip.Features.Gestures.GesturePresetProvider(),
             new GestureClip.Features.Gestures.GestureConfigTransferService(),
             edgeTriggerService ?? new FakeEdgeTriggerService(),
-            workerLevel ?? new FakeWorkerLevelService());
+            workerLevel ?? new FakeWorkerLevelService(),
+            appLifecycleService: lifecycle,
+            clipboardBackupService: clipboardBackup,
+            databaseMaintenanceService: databaseMaintenance);
     }
 
     private static async Task WaitForAsync(Func<bool> condition)
@@ -1122,6 +1233,72 @@ public sealed class SettingsViewModelTests
         public Task SetTextAsync(string text, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task SetImagePngBase64Async(string pngBase64, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task SendPasteHotkeyAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class FakeAppLifecycleService : IAppLifecycleService
+    {
+        public bool IsExplicitExit => false;
+        public Exception? RestartException { get; set; }
+        public Func<Task>? RestartAndUpdateHandler { get; set; }
+        public void ShowSettingsWindow(string? page = null) { }
+        public void ShowGestureBindingEditor(string? pattern = null) { }
+        public void ToggleSettingsWindow() { }
+        public void ShowWorkstationDashboardWindow() { }
+        public void OpenLatestReleasePage() { }
+        public Task CheckForUpdatesAsync() => Task.CompletedTask;
+        public Task StartCoverUpdateAsync() => Task.CompletedTask;
+        public void ExitApplication() { }
+        public void RestartApplication()
+        {
+            if (RestartException is not null)
+            {
+                throw RestartException;
+            }
+        }
+        public Task RestartAndUpdateAsync() => RestartAndUpdateHandler?.Invoke() ?? Task.CompletedTask;
+    }
+
+    private sealed class FakeClipboardBackupService : IClipboardBackupService
+    {
+        public string BackupDirectory => "C:\\temp\\backups";
+        public int AutoBackupCalls { get; private set; }
+        public Func<CancellationToken, Task<ClipboardAutoBackupResult>>? AutoBackupHandler { get; set; }
+        public Task<string> ExportAsync(string filePath, CancellationToken cancellationToken) => Task.FromResult(filePath);
+        public Task<ClipboardImportResult> ImportAsync(string filePath, CancellationToken cancellationToken) =>
+            Task.FromResult(new ClipboardImportResult(0, 0, 0));
+        public Task<ClipboardAutoBackupResult> RunAutoBackupIfDueAsync(CancellationToken cancellationToken)
+        {
+            AutoBackupCalls++;
+            return AutoBackupHandler?.Invoke(cancellationToken)
+                ?? Task.FromResult(new ClipboardAutoBackupResult(false, null, 0, 0));
+        }
+        public IReadOnlyList<ClipboardBackupFileInfo> ListBackups() => [];
+    }
+
+    private sealed class FakeDatabaseMaintenanceService : IDatabaseMaintenanceService
+    {
+        public int SnapshotCalls { get; private set; }
+        public int CheckpointCalls { get; private set; }
+        public int VacuumCalls { get; private set; }
+        public TaskCompletionSource<bool>? CheckpointStarted { get; set; }
+        public Task<DatabaseMaintenanceResult>? CheckpointHandler { get; set; }
+        public Task<DatabaseMaintenanceSnapshot> GetSnapshotAsync(CancellationToken cancellationToken)
+        {
+            SnapshotCalls++;
+            return Task.FromResult(new DatabaseMaintenanceSnapshot("db", 1024, 0, 1, 4096, 0, 0, 2));
+        }
+        public Task<DatabaseMaintenanceResult> CheckpointAsync(CancellationToken cancellationToken)
+        {
+            CheckpointCalls++;
+            CheckpointStarted?.TrySetResult(true);
+            return CheckpointHandler
+                ?? Task.FromResult(new DatabaseMaintenanceResult("checkpoint", 1024, 1024, 0, 0, 0, 0, "WAL 检查点完成。"));
+        }
+        public Task<DatabaseMaintenanceResult> VacuumAsync(CancellationToken cancellationToken)
+        {
+            VacuumCalls++;
+            return Task.FromResult(new DatabaseMaintenanceResult("vacuum", 2048, 1024, 1024, 0, 0, 0, "数据库整理完成。"));
+        }
     }
 }
 

@@ -210,6 +210,34 @@ public sealed partial class ThemeResourceTests
     }
 
     [Fact]
+    public void Backup_maintenance_page_binds_busy_gate_and_command_wrappers()
+    {
+        var xaml = File.ReadAllText(FindRepositoryFile("src", "GestureClip.App", "SettingsWindow.xaml"));
+        var maintenance = File.ReadAllText(FindRepositoryFile(
+            "src", "GestureClip.App", "ViewModels", "SettingsViewModel.Maintenance.cs"));
+
+        // 忙碌横幅位于滚动区域外，任何维护操作进行时都可见；页面控件统一由 IsMaintenanceIdle 禁用。
+        Assert.Contains("x:Name=\"MaintenanceBusyBanner\"", xaml);
+        Assert.Contains("x:Name=\"MaintenanceBusyHint\"", xaml);
+        Assert.Contains("Visibility=\"{Binding IsMaintenanceBusy, Converter={StaticResource BooleanToVisibilityConverter}}\"", xaml);
+        Assert.Contains("IsEnabled=\"{Binding IsMaintenanceIdle}\"", xaml);
+        Assert.Contains("AutomationProperties.LiveSetting=\"Polite\"", xaml);
+
+        Assert.Contains("public bool IsMaintenanceIdle => !_isMaintenanceBusy;", maintenance);
+        Assert.Contains("RunMaintenanceAsync(ExportClipboardBackupAsync)", maintenance);
+        Assert.Contains("RunMaintenanceAsync(ImportClipboardBackupAsync)", maintenance);
+        Assert.Contains("RunMaintenanceAsync(RunAutoBackupNowAsync)", maintenance);
+        Assert.Contains("RunMaintenanceAsync(ExportConfigPackageAsync)", maintenance);
+        Assert.Contains("RunMaintenanceAsync(ImportConfigPackageAsync)", maintenance);
+        Assert.Contains("RunMaintenanceAsync(LoadSnippetLibraryAsync)", maintenance);
+        Assert.Contains("RunMaintenanceAsync(RefreshDatabaseSnapshotAsync)", maintenance);
+        Assert.Contains("RunMaintenanceAsync(CheckpointDatabaseAsync)", maintenance);
+        Assert.Contains("RunMaintenanceAsync(VacuumDatabaseAsync)", maintenance);
+        Assert.Contains("RunMaintenance(RestartApplication)", maintenance);
+        Assert.Contains("RunMaintenanceAsync(RestartAndUpdateAsync)", maintenance);
+    }
+
+    [Fact]
     public void SettingsWindow_hides_unused_edge_mouse_button_section()
     {
         var path = FindRepositoryFile("src", "GestureClip.App", "SettingsWindow.xaml");
