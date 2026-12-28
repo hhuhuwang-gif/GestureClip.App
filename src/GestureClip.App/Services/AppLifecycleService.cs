@@ -314,6 +314,7 @@ public sealed partial class AppLifecycleService : IAppLifecycleService
                     return;
                 }
 
+                IsExplicitExit = true;
                 _logger.LogInformation("Restart with update requested. Version={Version}", installer.PreparedVersion);
                 await StopRuntimeAsync();
                 var applied = false;
@@ -329,7 +330,11 @@ public sealed partial class AppLifecycleService : IAppLifecycleService
                 if (!applied)
                 {
                     _logger.LogWarning("Prepared update could not be applied; restarting the current version instead.");
-                    LaunchRestartScript();
+                    if (!LaunchRestartScript())
+                    {
+                        Interlocked.Exchange(ref _exitStarted, 0);
+                        return;
+                    }
                 }
 
                 await System.Windows.Application.Current.Dispatcher.InvokeAsync(() =>

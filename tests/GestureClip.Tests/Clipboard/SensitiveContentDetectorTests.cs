@@ -41,4 +41,24 @@ public sealed class SensitiveContentDetectorTests
         Assert.False(detector.LooksSensitive("11010119900307123"));
         Assert.False(detector.LooksSensitive("order 1101011990 total 120"));
     }
+
+    [Fact]
+    public void LooksSensitive_returns_false_for_null_or_whitespace_input()
+    {
+        var detector = new SensitiveContentDetector();
+
+        Assert.False(detector.LooksSensitive(null!));
+        Assert.False(detector.LooksSensitive(""));
+        Assert.False(detector.LooksSensitive("   \t\r\n"));
+    }
+
+    [Fact]
+    public void LooksSensitive_requires_both_private_key_markers()
+    {
+        var detector = new SensitiveContentDetector();
+
+        Assert.False(detector.LooksSensitive("-----BEGIN CERTIFICATE-----"));
+        Assert.False(detector.LooksSensitive("PRIVATE KEY"));
+        Assert.True(detector.LooksSensitive("-----BEGIN PRIVATE KEY-----"));
+    }
 }

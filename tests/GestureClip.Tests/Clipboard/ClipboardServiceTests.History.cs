@@ -43,6 +43,29 @@ public sealed partial class ClipboardServiceTests
     }
 
     [Fact]
+    public async Task UpdateTextContentAsync_rejects_editing_to_text_of_another_item()
+    {
+        var repository = new FakeClipboardRepository();
+        var service = CreateService(repository);
+        await service.CaptureTextAsync(Capture("first"), CancellationToken.None);
+        await service.CaptureTextAsync(Capture("second"), CancellationToken.None);
+        var first = repository.Items.Single(item => item.TextContent == "first");
+        var second = repository.Items.Single(item => item.TextContent == "second");
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.UpdateTextContentAsync(first.Id, "  second  ", CancellationToken.None));
+
+        Assert.Contains("相同内容", error.Message);
+        Assert.Equal(2, repository.Items.Count);
+        Assert.Equal("first", repository.Items.Single(item => item.Id == first.Id).TextContent);
+        Assert.Equal("second", repository.Items.Single(item => item.Id == second.Id).TextContent);
+
+        var unchanged = await service.UpdateTextContentAsync(first.Id, "first", CancellationToken.None);
+        Assert.NotNull(unchanged);
+        Assert.Equal("first", unchanged!.TextContent);
+    }
+
+    [Fact]
     public async Task AddSnippetAsync_inserts_favorite_text_item()
     {
         var repository = new FakeClipboardRepository();

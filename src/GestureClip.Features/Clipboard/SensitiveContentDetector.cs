@@ -7,11 +7,12 @@ public sealed partial class SensitiveContentDetector : ISensitiveContentDetector
 {
     public bool LooksSensitive(string text)
     {
-        var trimmed = text.Trim();
-        if (string.IsNullOrEmpty(trimmed))
+        if (string.IsNullOrWhiteSpace(text))
         {
             return false;
         }
+
+        var trimmed = text.Trim();
 
         if (VerificationCodeRegex().IsMatch(trimmed))
         {
@@ -25,7 +26,8 @@ public sealed partial class SensitiveContentDetector : ISensitiveContentDetector
             trimmed.Contains("xoxb-", StringComparison.OrdinalIgnoreCase) ||
             trimmed.Contains("xoxp-", StringComparison.OrdinalIgnoreCase) ||
             trimmed.Contains("AIza", StringComparison.Ordinal) ||
-            trimmed.Contains("-----BEGIN", StringComparison.Ordinal) && trimmed.Contains("PRIVATE KEY", StringComparison.Ordinal))
+            (trimmed.Contains("-----BEGIN", StringComparison.Ordinal) &&
+             trimmed.Contains("PRIVATE KEY", StringComparison.Ordinal)))
         {
             return true;
         }

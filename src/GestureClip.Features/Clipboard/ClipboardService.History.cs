@@ -63,6 +63,12 @@ public sealed partial class ClipboardService
         }
 
         var hash = _clipboardHashService.ComputeHash(trimmed);
+        var duplicate = await _clipboardRepository.FindByHashAsync(hash, cancellationToken);
+        if (duplicate is not null && duplicate.Id != id)
+        {
+            throw new InvalidOperationException("已存在相同内容的记录，未保存重复项。");
+        }
+
         var plainTextHash = _clipboardHashService.ComputePlainTextHash(trimmed);
         var preview = CreatePreview(trimmed);
         await _clipboardRepository.UpdateTextContentAsync(id, trimmed, hash, plainTextHash, preview, cancellationToken);

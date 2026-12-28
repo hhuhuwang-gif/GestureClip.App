@@ -148,7 +148,17 @@ public sealed partial class ClipboardOverlayViewModel
             return false;
         }
 
-        var updated = await _clipboardService.UpdateTextContentAsync(id, EditingItemText, CancellationToken.None);
+        ClipboardItem? updated;
+        try
+        {
+            updated = await _clipboardService.UpdateTextContentAsync(id, EditingItemText, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"保存失败：{ex.Message}";
+            return false;
+        }
+
         if (updated is null)
         {
             StatusText = "内容不能为空，或该记录不可编辑";

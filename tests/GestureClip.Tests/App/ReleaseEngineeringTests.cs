@@ -146,6 +146,20 @@ public sealed class ReleaseEngineeringTests
         Assert.Contains("ConfirmDeleteSelectedItems", clipboardOverlayCode);
     }
 
+    [Fact]
+    public void Restart_with_update_marks_explicit_exit_and_keeps_app_open_when_restart_launch_fails()
+    {
+        var lifecycle = File.ReadAllText(FindRepositoryFile("src", "GestureClip.App", "Services", "AppLifecycleService.cs"));
+        var start = lifecycle.IndexOf("public async Task RestartAndUpdateAsync()", StringComparison.Ordinal);
+        var end = lifecycle.IndexOf("private bool LaunchRestartScript()", StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start);
+        var restartWithUpdate = lifecycle[start..end];
+
+        Assert.Contains("IsExplicitExit = true;", restartWithUpdate);
+        Assert.Contains("if (!LaunchRestartScript())", restartWithUpdate);
+        Assert.Contains("Interlocked.Exchange(ref _exitStarted, 0);", restartWithUpdate);
+    }
+
     private static string FindRepositoryFile(params string[] segments)
     {
         var path = FindRepositoryFileOptional(segments);

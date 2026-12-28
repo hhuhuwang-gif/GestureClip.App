@@ -5,7 +5,8 @@ public static class MacroEditOperations
 {
     public static IReadOnlyList<MacroEvent> RemoveAt(IReadOnlyList<MacroEvent> events, int index)
     {
-        if (index < 0 || index >= events.Count) return events;
+        // A saved macro must keep at least one step; recording never saves an empty macro either.
+        if (events.Count <= 1 || index < 0 || index >= events.Count) return events;
         var list = events.ToList();
         list.RemoveAt(index);
         return Normalize(list);

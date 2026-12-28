@@ -95,4 +95,74 @@ public sealed class DatabaseMaintenanceServiceTests
             if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
         }
     }
+
+    [Fact]
+    public async Task Cancelled_maintenance_operations_do_not_modify_existing_history()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "gestureclip-maintenance-tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            var paths = new AppPathProvider(root);
+            var options = new DatabaseOptions { DatabasePath = paths.DatabasePath };
+            var factory = new SqliteConnectionFactory(options, NullLogger<SqliteConnectionFactory>.Instance);
+            var initializer = new DatabaseInitializer(
+                factory,
+                new SqlMigrationRunner(NullLogger<SqlMigrationRunner>.Instance),
+                new ClipboardFtsBackfillService(factory, NullLogger<ClipboardFtsBackfillService>.Instance),
+                NullLogger<DatabaseInitializer>.Instance);
+            await initializer.InitializeAsync(CancellationToken.None);
+            var repository = new ClipboardRepository(factory);
+            await repository.InsertAsync(new ClipboardItem(
+                Guid.NewGuid(), "text", "keep-me", "keep-me", "keep-hash", "keep-plain",
+                "test.exe", "test.exe", false, true, false, 0,
+                DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, null), CancellationToken.None);
+            var maintenance = new DatabaseMaintenanceService(factory, options);
+            using var cts = new CancellationTokenSource();
+            cts.Cancel();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => maintenance.GetSnapshotAsync(cts.Token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => maintenance.CheckpointAsync(cts.Token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => maintenance.VacuumAsync(cts.Token));
+
+            var after = await maintenance.GetSnapshotAsync(CancellationToken.None);
+            Assert.Equal(1, after.ClipboardItemCount);
+            var items = await repository.GetAllAsync(CancellationToken.None);
+            var kept = Assert.Single(items);
+            Assert.Equal("keep-me", kept.TextContent);
+            Assert.True(kept.IsFavorite);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Maintenance_operations_fail_without_destroying_path_when_database_path_is_a_directory()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "gestureclip-maintenance-tests", Guid.NewGuid().ToString("N"));
+        var databaseDirectory = Path.Combine(root, "not-a-database");
+        try
+        {
+            Directory.CreateDirectory(databaseDirectory);
+            var options = new DatabaseOptions { DatabasePath = databaseDirectory };
+            var factory = new SqliteConnectionFactory(options, NullLogger<SqliteConnectionFactory>.Instance);
+            var maintenance = new DatabaseMaintenanceService(factory, options);
+
+            var snapshotError = await Record.ExceptionAsync(() => maintenance.GetSnapshotAsync(CancellationToken.None));
+            var checkpointError = await Record.ExceptionAsync(() => maintenance.CheckpointAsync(CancellationToken.None));
+            var vacuumError = await Record.ExceptionAsync(() => maintenance.VacuumAsync(CancellationToken.None));
+
+            Assert.NotNull(snapshotError);
+            Assert.NotNull(checkpointError);
+            Assert.NotNull(vacuumError);
+            Assert.True(Directory.Exists(databaseDirectory));
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
 }

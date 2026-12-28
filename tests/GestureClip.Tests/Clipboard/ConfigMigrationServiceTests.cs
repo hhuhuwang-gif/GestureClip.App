@@ -164,6 +164,78 @@ public sealed class ConfigMigrationServiceTests
         }
     }
 
+    [Fact]
+    public async Task Export_cleans_temporary_file_when_destination_is_a_directory()
+    {
+        var root = CreateTempRoot();
+        try
+        {
+            var destinationDirectory = Path.Combine(root, "package.gccfg");
+            Directory.CreateDirectory(destinationDirectory);
+            var service = CreateService(
+                root,
+                new FakeRawSettings(),
+                new FakeBlacklist(),
+                new MacroFileStore(new AppPathProvider(Path.Combine(root, "src"))),
+                new FakeClipboardRepository());
+
+            var error = await Record.ExceptionAsync(() => service.ExportAsync(destinationDirectory, CancellationToken.None));
+
+            Assert.NotNull(error);
+            Assert.True(error is IOException or UnauthorizedAccessException, $"Unexpected exception type: {error.GetType().Name}");
+            Assert.True(Directory.Exists(destinationDirectory));
+            Assert.False(File.Exists(destinationDirectory + ".tmp"));
+            Assert.Empty(Directory.EnumerateFiles(root, "*.tmp"));
+        }
+        finally
+        {
+            DeleteDirectory(root);
+        }
+    }
+
+    [Fact]
+    public async Task Import_with_cancelled_token_leaves_target_unchanged()
+    {
+        var root = CreateTempRoot();
+        try
+        {
+            var file = Path.Combine(root, "package.gccfg");
+            var sourceSettings = new FakeRawSettings
+            {
+                Raw = new Dictionary<string, string> { ["Count"] = "3" }
+            };
+            var source = CreateService(
+                root,
+                sourceSettings,
+                new FakeBlacklist { Items = [new AppBlacklistItem(Guid.NewGuid(), "bank.exe", true, false, "隐私")] },
+                new MacroFileStore(new AppPathProvider(Path.Combine(root, "src"))),
+                new FakeClipboardRepository());
+            await source.ExportAsync(file, CancellationToken.None);
+
+            var targetSettings = new FakeRawSettings
+            {
+                Raw = new Dictionary<string, string> { ["Old"] = "1" }
+            };
+            var targetBlacklist = new FakeBlacklist();
+            var targetMacros = new MacroFileStore(new AppPathProvider(Path.Combine(root, "dst")));
+            var targetRepository = new FakeClipboardRepository();
+            var target = CreateService(root, targetSettings, targetBlacklist, targetMacros, targetRepository);
+            using var cts = new CancellationTokenSource();
+            cts.Cancel();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => target.ImportAsync(file, cts.Token));
+
+            Assert.Equal(["Old"], targetSettings.Raw.Keys.ToArray());
+            Assert.Empty(targetBlacklist.Items);
+            Assert.Empty(await targetMacros.ReadAllAsync());
+            Assert.Empty(targetRepository.Items);
+        }
+        finally
+        {
+            DeleteDirectory(root);
+        }
+    }
+
     private static ConfigMigrationService CreateService(
         string root,
         FakeRawSettings settings,

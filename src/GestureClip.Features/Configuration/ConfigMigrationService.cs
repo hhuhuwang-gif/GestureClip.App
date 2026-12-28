@@ -90,7 +90,15 @@ public sealed class ConfigMigrationService : IConfigMigrationService
         }
         catch
         {
-            if (File.Exists(temporary)) File.Delete(temporary);
+            try
+            {
+                if (File.Exists(temporary)) File.Delete(temporary);
+            }
+            catch
+            {
+                // Preserve the original export failure; a leftover temp file is harmless.
+            }
+
             throw;
         }
 
@@ -115,6 +123,7 @@ public sealed class ConfigMigrationService : IConfigMigrationService
             macro.Validate();
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         await _settingsService.ReplaceAllRawAsync(payload.Settings, cancellationToken);
         await _appBlacklistService.ReplaceAllAsync(payload.Blacklist, cancellationToken);
         var macrosImported = await _macroFileStore.ImportAsync(payload.Macros, cancellationToken);

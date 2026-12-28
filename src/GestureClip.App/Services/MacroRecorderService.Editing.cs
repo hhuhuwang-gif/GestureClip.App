@@ -48,6 +48,7 @@ public sealed partial class MacroRecorderService
     public bool CanEditSelectedStep => !_recording && !_playing && !_transition && SelectedStep is not null && _editingMacro is not null;
     public bool CanMoveStepUp => CanEditSelectedStep && SelectedStep!.Index > 0;
     public bool CanMoveStepDown => CanEditSelectedStep && SelectedStep!.Index < Steps.Count - 1;
+    public bool CanRemoveSelectedStep => CanEditSelectedStep && Steps.Count > 1;
 
     public string StepsSummary => _editingMacro is null
         ? "选择已保存的操作宏后，可在这里编辑步骤。"
@@ -73,6 +74,12 @@ public sealed partial class MacroRecorderService
 
     public Task RemoveSelectedStepAsync() => ExecuteAsync(() =>
     {
+        if (_editingMacro is { Events.Count: <= 1 })
+        {
+            SetStatus("操作宏至少需要保留 1 个步骤，无法删除最后一步。");
+            return Task.CompletedTask;
+        }
+
         var index = SelectedStep?.Index ?? -1;
         return EditSelectedMacroAsync(
             (events, i) => MacroEditOperations.RemoveAt(events, i),
@@ -166,6 +173,7 @@ public sealed partial class MacroRecorderService
         Notify(nameof(CanEditSelectedStep));
         Notify(nameof(CanMoveStepUp));
         Notify(nameof(CanMoveStepDown));
+        Notify(nameof(CanRemoveSelectedStep));
         Notify(nameof(StepsSummary));
     }
 

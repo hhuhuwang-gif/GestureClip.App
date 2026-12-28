@@ -24,6 +24,18 @@ public sealed class MacroEditingTests
     }
 
     [Fact]
+    public void RemoveAt_refuses_to_remove_the_only_remaining_step()
+    {
+        var events = Events(0);
+
+        var result = MacroEditOperations.RemoveAt(events, 0);
+
+        Assert.Same(events, result);
+        Assert.Single(result);
+        new RecordedMacro { Events = result }.Validate();
+    }
+
+    [Fact]
     public void RemoveAt_with_invalid_index_returns_the_same_instance()
     {
         var events = Events(0, 100);
