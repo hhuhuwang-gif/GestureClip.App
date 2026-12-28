@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using GestureClip.Core.Clipboard;
+using GestureClip.Core.Privacy;
 using GestureClip.Core.Settings;
 using Microsoft.Extensions.Logging;
 
@@ -66,7 +67,9 @@ public sealed partial class ClipboardService
         (string Hash, string? PlainTextHash) hashes,
         CancellationToken cancellationToken)
     {
-        var isSensitive = _sensitiveContentDetector.LooksSensitive(capture.Text);
+        var isSensitive = _sensitiveContentDetector.LooksSensitive(capture.Text) ||
+            DefaultPrivacyBlacklist.IsPasswordManagerProcess(capture.SourceProcess) ||
+            DefaultPrivacyBlacklist.LooksLikeSensitiveTitle(capture.SourceApp);
         if (isSensitive && _settingsService.Get(SettingKeys.PrivacySuppressSensitive, true))
         {
             _logger.LogInformation("Clipboard capture skipped: sensitive text detected.");

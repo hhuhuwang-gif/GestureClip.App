@@ -1,5 +1,6 @@
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Reflection;
 
 namespace GestureClip.Infrastructure.Updates;
 
@@ -38,7 +39,7 @@ public static class UpdateHttpClientFactory
         if (!httpClient.DefaultRequestHeaders.UserAgent.Any())
         {
             // GitHub requires a User-Agent; identify app for support / rate-limit diagnosis.
-            httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("GestureClip-Updater/0.6 (+https://github.com/hhuhuwang-gif/GestureClip.App)");
+            httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(BuildUserAgent());
         }
 
         if (!httpClient.DefaultRequestHeaders.Accept.Any())
@@ -55,5 +56,14 @@ public static class UpdateHttpClientFactory
         {
             httpClient.DefaultRequestHeaders.TryAddWithoutValidation("X-GitHub-Api-Version", "2022-11-28");
         }
+    }
+
+    private static string BuildUserAgent()
+    {
+        var version = Assembly.GetEntryAssembly()?.GetName().Version;
+        var versionText = version is null
+            ? "0.0.0"
+            : $"{version.Major}.{version.Minor}.{Math.Max(version.Build, 0)}";
+        return $"GestureClip-Updater/{versionText} (+https://github.com/hhuhuwang-gif/GestureClip.App)";
     }
 }

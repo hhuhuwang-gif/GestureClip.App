@@ -41,9 +41,10 @@ public sealed partial class MouseGestureService : IMouseGestureService
 
         _state = GestureRuntimeState.Tracking;
         _activeTriggerButton = triggerButton;
-        _startPoint = ToPoint(mouseEvent);
+        var startPoint = ToPoint(mouseEvent);
+        _startPoint = startPoint;
         _gestureStartedAt = mouseEvent.Time;
-        _points = [_startPoint];
+        _points = [startPoint];
         _lastRawMove = null;
         // Capture focus target immediately — HUD/overlay must not steal paste destination.
         _gestureTargetHwnd = WindowNativeMethods.GetForegroundWindow();

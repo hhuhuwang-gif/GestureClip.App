@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text.RegularExpressions;
 using GestureClip.Core.Clipboard;
 using GestureClip.Features.Clipboard;
@@ -7,20 +8,23 @@ namespace GestureClip.App.ViewModels;
 public sealed partial class ClipboardOverlayViewModel
 {
     private const int RegexSearchTimeoutMilliseconds = 250;
+    private sealed record SearchPool(
+        IReadOnlyList<ClipboardSearchEntry> Entries, Lazy<PinyinSearchIndex> PinyinIndex);
+
     private sealed record SmartSearchPool(
-        long Revision, ClipboardContentFilter Filter, IReadOnlyList<ClipboardSearchEntry> Items);
+        long Revision, ClipboardContentFilter Filter, SearchPool SearchPool);
 
     private SmartSearchPool? _smartSearchPool;
     private readonly object _smartSearchCacheSync = new();
     private int _smartSearchPoolVersion;
     private sealed record PinyinSearchRequest(
-        IReadOnlyList<ClipboardItem> Primary, IReadOnlyList<ClipboardSearchEntry> Pool, string Keyword)
+        IReadOnlyList<ClipboardItem> Primary, SearchPool Pool, string Keyword)
     {
         public long Revision { get; init; }
     }
     private sealed record SmartSearchPoolRequest(long Revision, ClipboardContentFilter Filter, IProgress<int>? Progress);
 
-    private async Task<IReadOnlyList<ClipboardSearchEntry>> GetSmartSearchPoolAsync(
+    private async Task<SearchPool> GetSmartSearchPoolAsync(
         SmartSearchPoolRequest request, CancellationToken cancellationToken)
     {
         int cacheVersion;
@@ -28,7 +32,7 @@ public sealed partial class ClipboardOverlayViewModel
         {
             if (_smartSearchPool is { } cached && cached.Revision == request.Revision && cached.Filter == request.Filter)
             {
-                return cached.Items;
+                return cached.SearchPool;
             }
             _smartSearchPool = null;
             cacheVersion = _smartSearchPoolVersion;
@@ -49,15 +53,21 @@ public sealed partial class ClipboardOverlayViewModel
 
         EnsureSearchRevision(request.Revision);
         var entries = pool.ToArray();
+        var searchPool = ToSearchPool(entries);
         lock (_smartSearchCacheSync)
         {
             if (cacheVersion == _smartSearchPoolVersion)
             {
-                _smartSearchPool = new SmartSearchPool(request.Revision, request.Filter, entries);
+                _smartSearchPool = new SmartSearchPool(request.Revision, request.Filter, searchPool);
             }
         }
-        return entries;
+        return searchPool;
     }
+
+    private static SearchPool ToSearchPool(IReadOnlyList<ClipboardSearchEntry> entries) =>
+        new(entries, new Lazy<PinyinSearchIndex>(
+            () => PinyinSearchIndex.Build(entries),
+            LazyThreadSafetyMode.ExecutionAndPublication));
 
     /// <summary>Releases the reusable matching pool, preserving the current results and search state.</summary>
     public void ReleaseSearchCache()
@@ -80,22 +90,34 @@ public sealed partial class ClipboardOverlayViewModel
     private async Task<(IReadOnlyList<ClipboardItem> Items, string Status)> AppendPinyinMatchesAsync(
         PinyinSearchRequest request, CancellationToken cancellationToken)
     {
+        var entries = request.Pool.Entries;
+        var pinyinIndex = request.Pool.PinyinIndex.Value;
         var knownIds = request.Primary.Select(item => item.Id).ToHashSet();
         var matches = new List<Guid>();
-        foreach (var item in request.Pool)
+        var matchIndices = ArrayPool<int>.Shared.Rent(Math.Max(1, entries.Count));
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!knownIds.Contains(item.Id) && !MatchesLiteralKeyword(item, request.Keyword) &&
-                MatchesPinyinInitials(item, request.Keyword))
+            var matchCount = pinyinIndex.FindMatches(
+                request.Keyword, matchIndices.AsSpan(0, entries.Count));
+            for (var matchIndex = 0; matchIndex < matchCount; matchIndex++)
             {
-                knownIds.Add(item.Id);
-                matches.Add(item.Id);
+                cancellationToken.ThrowIfCancellationRequested();
+                var item = entries[matchIndices[matchIndex]];
+                if (!knownIds.Contains(item.Id) && !MatchesLiteralKeyword(item, request.Keyword))
+                {
+                    knownIds.Add(item.Id);
+                    matches.Add(item.Id);
+                }
             }
+        }
+        finally
+        {
+            ArrayPool<int>.Shared.Return(matchIndices);
         }
 
         var displayItems = await ReadSearchMatchesAsync(matches, request.Revision, cancellationToken);
         return (request.Primary.Concat(displayItems).ToArray(),
-            $"已搜索全部 {request.Pool.Count} 条历史 · 含 {matches.Count} 条拼音首字母匹配");
+            $"已搜索全部 {entries.Count} 条历史 · 含 {matches.Count} 条拼音首字母匹配");
     }
 
     private static bool TryGetRegexPattern(string keyword, out string pattern)
@@ -125,8 +147,8 @@ public sealed partial class ClipboardOverlayViewModel
             return new SearchPage([], 0, false, "正则表达式无效，请检查 re: 后面的内容") { HasError = true };
         }
 
-        var pool = await GetSmartSearchPoolAsync(
-            new SmartSearchPoolRequest(request.Revision, request.Filter, request.Progress), cancellationToken);
+        var pool = (await GetSmartSearchPoolAsync(
+            new SmartSearchPoolRequest(request.Revision, request.Filter, request.Progress), cancellationToken)).Entries;
         var (matches, status, hasError) = FilterByRegex(pool, regex, cancellationToken);
         IReadOnlyList<ClipboardItem> displayItems = hasError
             ? []
@@ -164,13 +186,6 @@ public sealed partial class ClipboardOverlayViewModel
         var trimmed = keyword.Trim();
         return trimmed.Length >= minimumInitialsLength && trimmed.Length <= maximumInitialsLength &&
             trimmed.All(char.IsAsciiLetter);
-    }
-
-    private static bool MatchesPinyinInitials(ClipboardSearchEntry item, string keyword)
-    {
-        return PinyinInitialMatcher.Matches(item.PreviewText, keyword) ||
-            PinyinInitialMatcher.Matches(item.TextContent, keyword) ||
-            PinyinInitialMatcher.Matches(item.OcrText, keyword);
     }
 
     private static bool MatchesLiteralKeyword(ClipboardSearchEntry item, string keyword)

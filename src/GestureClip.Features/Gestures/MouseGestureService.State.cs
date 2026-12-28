@@ -164,7 +164,7 @@ public sealed partial class MouseGestureService : IMouseGestureService
             ? GestureTriggerButton.Right
             : GestureTriggerButton.Left;
         pendingGesture = new PendingGesture(
-            [_startPoint],
+            [_startPoint.GetValueOrDefault()],
             _activeSettings.Options,
             _activeSettings.Preset,
             _activeSettings.ShowOverlay,

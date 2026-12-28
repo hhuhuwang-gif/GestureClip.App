@@ -12,19 +12,18 @@ namespace GestureClip.App.ViewModels;
 /// </summary>
 public sealed class RangeObservableCollection<T> : ObservableCollection<T>
 {
-    public void ReplaceRange(IEnumerable<T> items)
+    public void ReplaceRange(IReadOnlyList<T> items)
     {
-        var buffer = new List<T>(items);
-        if (buffer.Count == 0)
+        if (items.Count == 0)
         {
             Clear();
             return;
         }
 
         Items.Clear();
-        foreach (var item in buffer)
+        for (var index = 0; index < items.Count; index++)
         {
-            Items.Add(item);
+            Items.Add(items[index]);
         }
 
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));

@@ -1,169 +1,137 @@
+using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
+using System.Text;
 using GestureClip.Core.Abstractions;
 using GestureClip.Core.Gestures;
-using System.Runtime.InteropServices;
 
 namespace GestureClip.Features.Gestures;
 
-public sealed class DirectionGestureRecognizer : IMouseGestureRecognizer
+public sealed partial class DirectionGestureRecognizer : IMouseGestureRecognizer
 {
+    private const int StackPointCapacity = 128;
     private const int MaxPatternSegments = 8;
-    private const double OrthogonalNoiseFactor = 1.25;
-    private const int DominantAxisFactor = 2;
+    private static readonly ConcurrentDictionary<ulong, string> PatternCache = new();
 
-    public GestureResult Recognize(IReadOnlyList<GesturePoint> points, GestureOptions options)
+    public unsafe GestureResult Recognize(IReadOnlyList<GesturePoint> points, GestureOptions options)
     {
-        if (points.Count < options.MinGesturePoints)
+        if (points.Count == 0 || points.Count < options.MinGesturePoints)
         {
             return GestureResult.Invalid();
         }
 
-        var first = points[0];
-        var last = points[^1];
-        var duration = last.Time - first.Time;
-        if (duration.TotalMilliseconds > options.MaxDurationMs)
+        var count = points.Count;
+        Span<NativeGesturePoint> nativePoints = count <= StackPointCapacity
+            ? stackalloc NativeGesturePoint[count]
+            : new NativeGesturePoint[count];
+        Span<byte> patternBuffer = count <= StackPointCapacity
+            ? stackalloc byte[count]
+            : new byte[count];
+
+        if (points is GesturePoint[] array)
         {
-            return GestureResult.Invalid();
-        }
-
-        var geometry = AnalyzeStroke(points, first, last);
-        if (geometry.MaxDistanceSquared < Square(options.TriggerThreshold))
-        {
-            return GestureResult.Invalid();
-        }
-
-        if (TryRecognizeStableStraightStroke(geometry, options, out var straightDirection))
-        {
-            return new GestureResult(straightDirection, true);
-        }
-
-        var chevron = ChevronGestureRecognizer.Recognize(points, options, geometry.Chevron);
-        if (chevron is not null) return new GestureResult(chevron, true);
-
-        return RecognizeDirections(points, options, first);
-    }
-
-    private static GestureResult RecognizeDirections(
-        IReadOnlyList<GesturePoint> points,
-        GestureOptions options,
-        GesturePoint first)
-    {
-        var directions = new List<char>();
-        var previous = first;
-        var segmentThresholdSquared = Square(options.SegmentThreshold);
-        for (var index = 1; index < points.Count; index++)
-        {
-            var current = points[index];
-            var dx = current.X - previous.X;
-            var dy = current.Y - previous.Y;
-            previous = current;
-
-            if (((double)dx * dx) + ((double)dy * dy) < segmentThresholdSquared)
+            for (var index = 0; index < count; index++)
             {
-                continue;
+                var point = array[index];
+                nativePoints[index] = new NativeGesturePoint
+                {
+                    X = point.X,
+                    Y = point.Y,
+                    TimeTicks = point.Time.UtcTicks
+                };
             }
-
-            var direction = Math.Abs(dx) >= Math.Abs(dy)
-                ? dx < 0 ? 'L' : 'R'
-                : dy < 0 ? 'U' : 'D';
-
-            if (directions.Count == 0 || directions[^1] != direction)
+        }
+        else
+        {
+            for (var index = 0; index < count; index++)
             {
-                directions.Add(direction);
+                var point = points[index];
+                nativePoints[index] = new NativeGesturePoint
+                {
+                    X = point.X,
+                    Y = point.Y,
+                    TimeTicks = point.Time.UtcTicks
+                };
             }
         }
 
-        if (directions.Count == 0)
+        fixed (NativeGesturePoint* pointsPointer = nativePoints)
+        fixed (byte* patternPointer = patternBuffer)
         {
-            return GestureResult.Invalid();
-        }
+            byte isValid = 0;
+            var length = (int)NativeMethods.RecognizeGesture(
+                pointsPointer, (nuint)count,
+                options.TriggerThreshold, options.SegmentThreshold,
+                options.MaxDurationMs, options.MinGesturePoints,
+                patternPointer, (nuint)patternBuffer.Length, &isValid);
 
-        var pattern = new string(CollectionsMarshal.AsSpan(directions));
-        return new GestureResult(pattern, pattern.Length <= MaxPatternSegments);
-    }
-
-    private static bool TryRecognizeStableStraightStroke(
-        StrokeGeometry geometry,
-        GestureOptions options,
-        out string? direction)
-    {
-        var dx = geometry.End.X - geometry.Start.X;
-        var dy = geometry.End.Y - geometry.Start.Y;
-        var allowedOrthogonalNoise = options.SegmentThreshold * OrthogonalNoiseFactor;
-
-        if (Math.Abs(dx) >= options.TriggerThreshold &&
-            geometry.VerticalSpan <= allowedOrthogonalNoise &&
-            geometry.HorizontalSpan >= geometry.VerticalSpan * DominantAxisFactor)
-        {
-            direction = dx < 0 ? "L" : "R";
-            return true;
-        }
-
-        if (Math.Abs(dy) >= options.TriggerThreshold &&
-            geometry.HorizontalSpan <= allowedOrthogonalNoise &&
-            geometry.VerticalSpan >= geometry.HorizontalSpan * DominantAxisFactor)
-        {
-            direction = dy < 0 ? "U" : "D";
-            return true;
-        }
-
-        direction = null;
-        return false;
-    }
-
-    private static StrokeGeometry AnalyzeStroke(
-        IReadOnlyList<GesturePoint> points,
-        GesturePoint first,
-        GesturePoint last)
-    {
-        var minX = first.X;
-        var maxX = first.X;
-        var minY = first.Y;
-        var maxY = first.Y;
-        var leftTip = first;
-        var rightTip = first;
-        var leftTipIndex = 0;
-        var rightTipIndex = 0;
-
-        var maxDistanceSquared = 0d;
-        var lastIndex = points.Count - 1;
-        for (var index = 1; index <= lastIndex; index++)
-        {
-            var point = index == lastIndex ? last : points[index];
-            if (point.X < minX) { leftTip = point; leftTipIndex = index; }
-            if (point.X > maxX) { rightTip = point; rightTipIndex = index; }
-            minX = Math.Min(minX, point.X);
-            maxX = Math.Max(maxX, point.X);
-            minY = Math.Min(minY, point.Y);
-            maxY = Math.Max(maxY, point.Y);
-            var dx = (double)point.X - first.X;
-            var dy = (double)point.Y - first.Y;
-            maxDistanceSquared = Math.Max(maxDistanceSquared, (dx * dx) + (dy * dy));
-        }
-
-        return new StrokeGeometry
-        {
-            Start = first,
-            End = last,
-            MaxDistanceSquared = maxDistanceSquared,
-            HorizontalSpan = maxX - minX,
-            VerticalSpan = maxY - minY,
-            Chevron = new ChevronStrokeGeometry
+            if (length == 0)
             {
-                Start = first, End = last, LeftTip = leftTip, RightTip = rightTip,
-                LeftTipIndex = leftTipIndex, RightTipIndex = rightTipIndex
+                return GestureResult.Invalid();
             }
-        };
+
+            var pattern = ResolvePattern(patternBuffer[..length]);
+            return new GestureResult(pattern, isValid == 1);
+        }
     }
 
-    private static double Square(int value) => (double)value * value;
-
-    private readonly record struct StrokeGeometry
+    private static string ResolvePattern(ReadOnlySpan<byte> pattern)
     {
-        public required GesturePoint Start { get; init; }
-        public required GesturePoint End { get; init; }
-        public double MaxDistanceSquared { get; init; }
-        public int HorizontalSpan { get; init; }
-        public int VerticalSpan { get; init; }
-        public required ChevronStrokeGeometry Chevron { get; init; }
+        if (pattern.IsEmpty)
+        {
+            return string.Empty;
+        }
+
+        if (pattern.Length == 1)
+        {
+            return pattern[0] switch
+            {
+                (byte)'<' => "<",
+                (byte)'>' => ">",
+                (byte)'L' => "L",
+                (byte)'R' => "R",
+                (byte)'U' => "U",
+                (byte)'D' => "D",
+                _ => Encoding.ASCII.GetString(pattern)
+            };
+        }
+
+        if (pattern.Length <= MaxPatternSegments)
+        {
+            ulong key = (ulong)pattern.Length;
+            var shift = 4;
+            foreach (var value in pattern)
+            {
+                key |= (ulong)(value & 0x3F) << shift;
+                shift += 6;
+            }
+            if (PatternCache.TryGetValue(key, out var cached))
+            {
+                return cached;
+            }
+            var created = Encoding.ASCII.GetString(pattern);
+            return PatternCache.GetOrAdd(key, created);
+        }
+
+        return Encoding.ASCII.GetString(pattern);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeGesturePoint
+    {
+        public int X;
+        public int Y;
+        public long TimeTicks;
+    }
+
+    private static unsafe partial class NativeMethods
+    {
+        private const string LibraryName = "gestureclip_core";
+
+        [LibraryImport(LibraryName, EntryPoint = "gc_recognize_gesture")]
+        internal static partial nuint RecognizeGesture(
+            NativeGesturePoint* points, nuint pointCount,
+            int triggerThreshold, int segmentThreshold,
+            int maxDurationMs, int minGesturePoints,
+            byte* pattern, nuint patternCapacity, byte* isValid);
     }
 }

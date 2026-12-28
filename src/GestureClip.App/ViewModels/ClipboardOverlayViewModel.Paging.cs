@@ -79,7 +79,9 @@ public sealed partial class ClipboardOverlayViewModel
     {
         var refreshWatch = Stopwatch.StartNew();
         var previousSelectedId = keepSelection ? SelectedItem?.Id : null;
-        var filtered = _lastSearchResults.Where(MatchesSelectedFilter).ToArray();
+        IReadOnlyList<ClipboardItem> filtered = SelectedFilter == ClipboardOverlayFilter.All
+            ? _lastSearchResults
+            : _lastSearchResults.Where(MatchesSelectedFilter).ToArray();
         Items.ReplaceRange(filtered);
 
         SelectedItem = previousSelectedId is { } id

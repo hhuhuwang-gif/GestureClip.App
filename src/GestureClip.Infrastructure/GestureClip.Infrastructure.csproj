@@ -16,4 +16,7 @@
   <ItemGroup>
     <ProjectReference Include="..\GestureClip.Core\GestureClip.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="GestureClip.Tests" />
+  </ItemGroup>
 </Project>

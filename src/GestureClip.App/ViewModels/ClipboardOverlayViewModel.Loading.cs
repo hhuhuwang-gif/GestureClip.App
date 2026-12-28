@@ -94,6 +94,31 @@ public sealed partial class ClipboardOverlayViewModel
     }
 
     /// <summary>
+    /// Applies a foreground-app workspace (filter + keyword) without triggering an individual search.
+    /// Returns true when the visible query state changed.
+    /// </summary>
+    public bool ApplyWorkspace(ClipboardOverlayFilter filter, string? keyword)
+    {
+        var normalizedKeyword = keyword?.Trim() ?? "";
+        var changed = false;
+        if (_selectedFilter != filter)
+        {
+            _selectedFilter = filter;
+            OnPropertyChanged(nameof(SelectedFilter));
+            changed = true;
+        }
+
+        if (!string.Equals(_searchText, normalizedKeyword, StringComparison.Ordinal))
+        {
+            _searchText = normalizedKeyword;
+            OnPropertyChanged(nameof(SearchText));
+            changed = true;
+        }
+
+        return changed;
+    }
+
+    /// <summary>
     /// Clear search; if search already empty, reset filter to All. Always select latest.
     /// </summary>
     public async Task<bool> ResetViewAsync()

@@ -106,6 +106,65 @@ public sealed class AssistantActionExecutorTests
     }
 
     [Fact]
+    public async Task Execute_new_office_tools_transform_and_copy_to_clipboard()
+    {
+        var writer = new FakeClipboardWriter();
+        var executor = CreateExecutor(writer: writer, textReader: new FakeClipboardTextReader("  "));
+
+        var dedupe = await executor.ExecuteAsync(
+            new AssistantActionRequest(BuiltInAssistantActionCatalog.DedupeLinesId, InputText: "b\na\nb"),
+            CancellationToken.None);
+        Assert.True(dedupe.Success);
+        Assert.Equal("b\na", writer.Text);
+
+        var extract = await executor.ExecuteAsync(
+            new AssistantActionRequest(BuiltInAssistantActionCatalog.ExtractEmailsId, InputText: "no email here"),
+            CancellationToken.None);
+        Assert.False(extract.Success);
+        Assert.Equal("no_match", extract.ErrorClass);
+
+        var stats = await executor.ExecuteAsync(
+            new AssistantActionRequest(BuiltInAssistantActionCatalog.TextStatsId, InputText: "ab"),
+            CancellationToken.None);
+        Assert.True(stats.Success);
+        Assert.Contains("字符数：2", writer.Text);
+    }
+
+    [Fact]
+    public async Task Insert_actions_generate_values_without_clipboard_input()
+    {
+        var writer = new FakeClipboardWriter();
+        var clipboard = new FakeClipboardService();
+        var executor = CreateExecutor(clipboard, writer, textReader: new FakeClipboardTextReader(null));
+
+        var date = await executor.ExecuteAsync(
+            new AssistantActionRequest(BuiltInAssistantActionCatalog.InsertCurrentDateId),
+            CancellationToken.None);
+        Assert.True(date.Success);
+        Assert.Equal(0, date.InputLength);
+        Assert.Equal("已复制到系统剪贴板。", date.Message);
+        Assert.True(clipboard.SuppressCalled);
+        Assert.Equal(DateTimeOffset.Now.ToString("yyyy-MM-dd"), writer.Text);
+
+        var dateTime = await executor.ExecuteAsync(
+            new AssistantActionRequest(BuiltInAssistantActionCatalog.InsertCurrentDateTimeId, OutputOverride: AssistantOutputKind.Paste),
+            CancellationToken.None);
+        Assert.True(dateTime.Success);
+        Assert.Equal("已粘贴。", dateTime.Message);
+        Assert.True(writer.PasteHotkeySent);
+        Assert.Equal(DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm"), writer.Text);
+
+        var timestamp = await executor.ExecuteAsync(
+            new AssistantActionRequest(BuiltInAssistantActionCatalog.InsertUnixTimestampId, OutputOverride: AssistantOutputKind.Preview),
+            CancellationToken.None);
+        Assert.True(timestamp.Success);
+        Assert.Equal("已生成预览。", timestamp.Message);
+        Assert.Equal(DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm"), writer.Text);
+        var seconds = long.Parse(timestamp.PreviewText!);
+        Assert.InRange(seconds, DateTimeOffset.UtcNow.AddMinutes(-1).ToUnixTimeSeconds(), DateTimeOffset.UtcNow.AddMinutes(1).ToUnixTimeSeconds());
+    }
+
+    [Fact]
     public void Catalog_only_exposes_local_only_actions()
     {
         var catalog = new BuiltInAssistantActionCatalog();

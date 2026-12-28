@@ -23,6 +23,43 @@ public sealed class MacroFileStore(AppPathProvider paths)
         return target;
     }
 
+    public async Task RenameAsync(string path, string name)
+    {
+        var target = EnsureLibraryPath(path);
+        var macro = await LoadAsync(target);
+        var updated = macro with { Name = name };
+        updated.Validate();
+        var temporary = target + ".tmp";
+        try
+        {
+            await using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None,
+                             bufferSize: 4096, useAsync: true))
+                await JsonSerializer.SerializeAsync(stream, updated);
+            File.Move(temporary, target, overwrite: true);
+        }
+        catch
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+            throw;
+        }
+    }
+
+    public void Delete(string path)
+    {
+        var target = EnsureLibraryPath(path);
+        if (File.Exists(target)) File.Delete(target);
+    }
+
+    private string EnsureLibraryPath(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("无效的操作宏路径。", nameof(path));
+        var root = Path.GetFullPath(DirectoryPath) + Path.DirectorySeparatorChar;
+        var full = Path.GetFullPath(path);
+        if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("无效的操作宏路径。");
+        return full;
+    }
+
     public async Task<RecordedMacro> LoadAsync(string path)
     {
         await using var stream = File.OpenRead(path);
@@ -42,5 +79,29 @@ public sealed class MacroFileStore(AppPathProvider paths)
         foreach (var path in ListFiles())
             entries.Add(await MacroMetadataReader.ReadAsync(path, cancellationToken).ConfigureAwait(false));
         return entries;
+    }
+
+    /// <summary>List readable macros while reporting corrupt files separately so one bad file cannot hide the rest.</summary>
+    public async Task<(IReadOnlyList<MacroLibraryEntry> Entries, IReadOnlyList<string> InvalidPaths)> ListLibraryAsync(CancellationToken cancellationToken = default)
+    {
+        var entries = new List<MacroLibraryEntry>();
+        var invalid = new List<string>();
+        foreach (var path in ListFiles())
+        {
+            try
+            {
+                entries.Add(await MacroMetadataReader.ReadAsync(path, cancellationToken).ConfigureAwait(false));
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception)
+            {
+                invalid.Add(path);
+            }
+        }
+
+        return (entries, invalid);
     }
 }

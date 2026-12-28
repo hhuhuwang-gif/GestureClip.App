@@ -32,6 +32,7 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
     private readonly IGlobalHotkeyService _globalHotkeyService;
     private readonly IAppBlacklistService _appBlacklistService;
     private readonly IAppSmartPasteRuleService _appSmartPasteRuleService;
+    private readonly IAppWorkspaceRuleService? _appWorkspaceRuleService;
     private readonly IForegroundAppService _foregroundAppService;
     private readonly IStartupService _startupService;
     private readonly IDiagnosticsService _diagnosticsService;
@@ -99,6 +100,14 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
     private int _clipboardItemCount;
     private int _clipboardMaxItems;
     private int _clipboardRetentionDays;
+    private int _sensitiveAutoClearMinutes;
+    private bool _clipboardForegroundWorkspaceEnabled;
+    private bool _updateAutoPreloadEnabled;
+    private bool _updateInstallOnExitEnabled;
+    private string _newWorkspaceProcessName = "";
+    private string _newWorkspaceFilter = "All";
+    private string _newWorkspaceKeyword = "";
+    private string _workspaceRulesStatusText = "";
     private string _openClipboardHotkeyText = HotkeyDefinition.DefaultOpenClipboardOverlay;
     private string _openQuickActionHotkeyText = HotkeyDefinition.DefaultOpenQuickActionCenter;
     private string _pastePlainTextHotkeyText = HotkeyDefinition.DefaultPastePlainText;
@@ -171,7 +180,8 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
         IGestureConfigTransferService gestureConfigTransferService,
         IEdgeTriggerService edgeTriggerService,
         IWorkerLevelService workerLevelService,
-        AppThemeService? themeService = null)
+        AppThemeService? themeService = null,
+        IAppWorkspaceRuleService? appWorkspaceRuleService = null)
     {
         _settingsService = settingsService;
         _themeService = themeService;
@@ -181,6 +191,7 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
         _globalHotkeyService = globalHotkeyService;
         _appBlacklistService = appBlacklistService;
         _appSmartPasteRuleService = appSmartPasteRuleService;
+        _appWorkspaceRuleService = appWorkspaceRuleService;
         _foregroundAppService = foregroundAppService;
         _startupService = startupService;
         _diagnosticsService = diagnosticsService;
@@ -245,6 +256,10 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
         _gestureTriggerThreshold = _settingsService.Get(SettingKeys.GestureTriggerThreshold, 20);
         _clipboardMaxItems = _settingsService.Get(SettingKeys.ClipboardMaxItems, 1000);
         _clipboardRetentionDays = _settingsService.Get(SettingKeys.ClipboardRetentionDays, 30);
+        _sensitiveAutoClearMinutes = Math.Max(0, _settingsService.Get(SettingKeys.PrivacySensitiveAutoClearMinutes, 5));
+        _clipboardForegroundWorkspaceEnabled = _settingsService.Get(SettingKeys.ClipboardForegroundWorkspaceEnabled, true);
+        _updateAutoPreloadEnabled = _settingsService.Get(SettingKeys.UpdateAutoPreloadEnabled, true);
+        _updateInstallOnExitEnabled = _settingsService.Get(SettingKeys.UpdateInstallOnExitEnabled, true);
         _workstationEnabled = _settingsService.Get(SettingKeys.WorkstationEnabled, true);
         _workstationMonthlySalary = _settingsService.Get(SettingKeys.WorkstationMonthlySalary, 0m);
         _workstationWorkStartTime = _settingsService.Get(SettingKeys.WorkstationWorkStartTime, "09:00");
@@ -307,6 +322,8 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
         AddBlacklistItemCommand = new AsyncRelayCommand(_ => AddBlacklistItemAsync());
         AddSmartPasteRuleCommand = new AsyncRelayCommand(_ => AddSmartPasteRuleAsync());
         AddForegroundSmartPasteRuleCommand = new AsyncRelayCommand(_ => AddForegroundSmartPasteRuleAsync());
+        AddWorkspaceRuleCommand = new AsyncRelayCommand(_ => AddWorkspaceRuleAsync());
+        AddForegroundWorkspaceRuleCommand = new AsyncRelayCommand(_ => AddForegroundWorkspaceRuleAsync());
         RefreshDiagnosticsCommand = new AsyncRelayCommand(_ => RefreshDiagnosticsAsync());
         CopyDiagnosticsCommand = new AsyncRelayCommand(_ => CopyDiagnosticsAsync());
         ExportDiagnosticsCommand = new AsyncRelayCommand(_ => ExportDiagnosticsAsync());
@@ -343,6 +360,7 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
         _diagnosticsTimer.Start();
         _ = LoadBlacklistAsync();
         _ = LoadSmartPasteRulesAsync();
+        _ = LoadWorkspaceRulesAsync();
         _ = RefreshDiagnosticsAsync();
         _ = RefreshClipboardStatsAsync();
         RefreshGestureBindingCards();
@@ -620,6 +638,127 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
     ];
     public ICommand AddSmartPasteRuleCommand { get; }
     public ICommand AddForegroundSmartPasteRuleCommand { get; }
+    public ICommand AddWorkspaceRuleCommand { get; }
+    public ICommand AddForegroundWorkspaceRuleCommand { get; }
+    public ObservableCollection<AppWorkspaceRuleViewModel> AppWorkspaceRules { get; } = [];
+    public IReadOnlyList<string> WorkspaceFilterOptions { get; } =
+    [
+        "All",
+        "Pinned",
+        "Favorites",
+        "Text",
+        "Images",
+        "Links"
+    ];
+
+    public bool UpdateAutoPreloadEnabled
+    {
+        get => _updateAutoPreloadEnabled;
+        set
+        {
+            if (_updateAutoPreloadEnabled == value)
+            {
+                return;
+            }
+
+            _updateAutoPreloadEnabled = value;
+            OnPropertyChanged();
+            _ = _settingsService.SetAsync(SettingKeys.UpdateAutoPreloadEnabled, value, CancellationToken.None);
+        }
+    }
+
+    public bool UpdateInstallOnExitEnabled
+    {
+        get => _updateInstallOnExitEnabled;
+        set
+        {
+            if (_updateInstallOnExitEnabled == value)
+            {
+                return;
+            }
+
+            _updateInstallOnExitEnabled = value;
+            OnPropertyChanged();
+            _ = _settingsService.SetAsync(SettingKeys.UpdateInstallOnExitEnabled, value, CancellationToken.None);
+        }
+    }
+
+    public bool ClipboardForegroundWorkspaceEnabled
+    {
+        get => _clipboardForegroundWorkspaceEnabled;
+        set
+        {
+            if (_clipboardForegroundWorkspaceEnabled == value)
+            {
+                return;
+            }
+
+            _clipboardForegroundWorkspaceEnabled = value;
+            OnPropertyChanged();
+            _ = _settingsService.SetAsync(
+                SettingKeys.ClipboardForegroundWorkspaceEnabled, value, CancellationToken.None);
+        }
+    }
+
+    public string NewWorkspaceProcessName
+    {
+        get => _newWorkspaceProcessName;
+        set
+        {
+            if (_newWorkspaceProcessName == value)
+            {
+                return;
+            }
+
+            _newWorkspaceProcessName = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string NewWorkspaceFilter
+    {
+        get => _newWorkspaceFilter;
+        set
+        {
+            if (_newWorkspaceFilter == value)
+            {
+                return;
+            }
+
+            _newWorkspaceFilter = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string NewWorkspaceKeyword
+    {
+        get => _newWorkspaceKeyword;
+        set
+        {
+            if (_newWorkspaceKeyword == value)
+            {
+                return;
+            }
+
+            _newWorkspaceKeyword = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string WorkspaceRulesStatusText
+    {
+        get => _workspaceRulesStatusText;
+        set
+        {
+            if (_workspaceRulesStatusText == value)
+            {
+                return;
+            }
+
+            _workspaceRulesStatusText = value;
+            OnPropertyChanged();
+        }
+    }
 
     public ObservableCollection<GestureBindingCardViewModel> GestureBindingCards { get; } = [];
 
@@ -999,6 +1138,50 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
             ClipboardRetentionDays = value.Days;
             OnPropertyChanged();
             _ = _settingsService.SetAsync(SettingKeys.ClipboardRetentionDays, value.Days, CancellationToken.None);
+        }
+    }
+
+    public IReadOnlyList<RetentionOption> SensitiveAutoClearOptions { get; } =
+    [
+        new("关闭", 0),
+        new("1 分钟", 1),
+        new("5 分钟", 5),
+        new("15 分钟", 15),
+        new("30 分钟", 30),
+        new("60 分钟", 60)
+    ];
+
+    public int SensitiveAutoClearMinutes
+    {
+        get => _sensitiveAutoClearMinutes;
+        set
+        {
+            var normalized = Math.Max(0, value);
+            if (_sensitiveAutoClearMinutes == normalized)
+            {
+                return;
+            }
+
+            _sensitiveAutoClearMinutes = normalized;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SelectedSensitiveAutoClearOption));
+            _ = _settingsService.SetAsync(
+                SettingKeys.PrivacySensitiveAutoClearMinutes, normalized, CancellationToken.None);
+        }
+    }
+
+    public RetentionOption? SelectedSensitiveAutoClearOption
+    {
+        get => SensitiveAutoClearOptions.FirstOrDefault(option => option.Days == SensitiveAutoClearMinutes);
+        set
+        {
+            if (value is null || SensitiveAutoClearMinutes == value.Days)
+            {
+                return;
+            }
+
+            SensitiveAutoClearMinutes = value.Days;
+            OnPropertyChanged();
         }
     }
 

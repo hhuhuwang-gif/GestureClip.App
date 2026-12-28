@@ -75,6 +75,11 @@ public partial class ClipboardOverlayWindow : Window
         return refreshed;
     }
 
+    public bool ApplyWorkspace(ClipboardOverlayFilter filter, string? keyword)
+    {
+        return _viewModel.ApplyWorkspace(filter, keyword);
+    }
+
     public void FocusSearchBox()
     {
         SearchBox.Focus();

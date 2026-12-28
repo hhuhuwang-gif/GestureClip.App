@@ -14,6 +14,8 @@ public sealed partial class MouseGestureService : IMouseGestureService
             return null;
         }
 
+        var startPoint = _startPoint.GetValueOrDefault();
+
         if (IsExpired(mouseEvent.Time, _activeSettings))
         {
             var clickButton = _activeTriggerButton;
@@ -27,7 +29,7 @@ public sealed partial class MouseGestureService : IMouseGestureService
         }
 
         var movePoint = ToPoint(mouseEvent);
-        var distanceSquaredFromStart = DistanceSquared(_startPoint, movePoint);
+        var distanceSquaredFromStart = DistanceSquared(startPoint, movePoint);
         var lastPoint = _points[^1];
         var segmentThresholdSquared = Square(_activeSettings.Options.SegmentThreshold);
         if (DistanceSquared(lastPoint, movePoint) >= segmentThresholdSquared)
@@ -45,7 +47,7 @@ public sealed partial class MouseGestureService : IMouseGestureService
             if (_activeSettings.ShowOverlay)
             {
                 var startHudInfo = _hudInfoProvider.GetInfo(_activeSettings.Preset, (string?)null);
-                _ = _gestureOverlayService.ShowGestureStartAsync(_startPoint, startHudInfo, CancellationToken.None);
+                _ = _gestureOverlayService.ShowGestureStartAsync(startPoint, startHudInfo, CancellationToken.None);
             }
         }
 

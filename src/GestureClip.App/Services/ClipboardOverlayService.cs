@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Threading;
 using GestureClip.App.Diagnostics;
 using GestureClip.Core.Abstractions;
+using GestureClip.App.ViewModels;
 using GestureClip.Core.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -12,20 +13,29 @@ namespace GestureClip.App.Services;
 public sealed class ClipboardOverlayService : IClipboardOverlayService
 {
     private readonly IServiceProvider _serviceProvider;
+    private readonly ISettingsService _settingsService;
+    private readonly IForegroundAppService _foregroundAppService;
+    private readonly IAppWorkspaceRuleService _workspaceRuleService;
     private readonly IWorkstationDashboardService _workstationDashboardService;
     private readonly ILogger<ClipboardOverlayService> _logger;
     private readonly bool _perfLogEnabled;
     private readonly object _warmUpSync = new();
     private ClipboardOverlayWindow? _window;
     private Task? _warmUpTask;
+    private string? _appliedWorkspaceProcess;
 
     public ClipboardOverlayService(
         IServiceProvider serviceProvider,
         ISettingsService settingsService,
+        IForegroundAppService foregroundAppService,
+        IAppWorkspaceRuleService workspaceRuleService,
         IWorkstationDashboardService workstationDashboardService,
         ILogger<ClipboardOverlayService> logger)
     {
         _serviceProvider = serviceProvider;
+        _settingsService = settingsService;
+        _foregroundAppService = foregroundAppService;
+        _workspaceRuleService = workspaceRuleService;
         _workstationDashboardService = workstationDashboardService;
         _logger = logger;
         _perfLogEnabled = settingsService.Get(SettingKeys.ClipboardPerfLogEnabled, false) ||
@@ -36,15 +46,18 @@ public sealed class ClipboardOverlayService : IClipboardOverlayService
     {
         DebugPerf("CLIPBOARD_HOTKEY");
         var watch = Stopwatch.StartNew();
+        var foregroundProcess = _foregroundAppService.GetCurrent().ProcessName;
         await System.Windows.Application.Current.Dispatcher.InvokeAsync(() =>
         {
             var window = EnsureWindow();
-            if (!window.IsVisible) window.CapturePasteTarget();
+            var wasVisible = window.IsVisible;
+            if (!wasVisible) window.CapturePasteTarget();
             window.Show();
             window.Activate();
             window.FocusSearchBox();
             RecordOpenInBackground();
-            _ = LoadHistoryWithPerfAsync(window);
+            var workspaceChanged = !wasVisible && ApplyForegroundWorkspace(window, foregroundProcess);
+            _ = LoadHistoryWithPerfAsync(window, workspaceChanged);
         });
         UiTrace.Report($"Clipboard overlay shown in {watch.ElapsedMilliseconds} ms");
     }
@@ -52,6 +65,7 @@ public sealed class ClipboardOverlayService : IClipboardOverlayService
     public async Task ToggleAsync()
     {
         DebugPerf("CLIPBOARD_HOTKEY");
+        var foregroundProcess = _foregroundAppService.GetCurrent().ProcessName;
         await System.Windows.Application.Current.Dispatcher.InvokeAsync(() =>
         {
             var window = EnsureWindow();
@@ -66,8 +80,34 @@ public sealed class ClipboardOverlayService : IClipboardOverlayService
             window.Activate();
             window.FocusSearchBox();
             RecordOpenInBackground();
-            _ = LoadHistoryWithPerfAsync(window);
+            var workspaceChanged = ApplyForegroundWorkspace(window, foregroundProcess);
+            _ = LoadHistoryWithPerfAsync(window, workspaceChanged);
         });
+    }
+
+    private bool ApplyForegroundWorkspace(ClipboardOverlayWindow window, string? foregroundProcess)
+    {
+        var enabled = _settingsService.Get(SettingKeys.ClipboardForegroundWorkspaceEnabled, true);
+        if (enabled)
+        {
+            var rule = _workspaceRuleService.TryGetRule(foregroundProcess);
+            if (rule is not null)
+            {
+                var filter = Enum.TryParse<ClipboardOverlayFilter>(rule.Filter, ignoreCase: true, out var parsed)
+                    ? parsed
+                    : ClipboardOverlayFilter.All;
+                _appliedWorkspaceProcess = rule.ProcessName;
+                return window.ApplyWorkspace(filter, rule.Keyword ?? "");
+            }
+        }
+
+        if (_appliedWorkspaceProcess is not null)
+        {
+            _appliedWorkspaceProcess = null;
+            return window.ApplyWorkspace(ClipboardOverlayFilter.All, "");
+        }
+
+        return false;
     }
 
     public Task WarmUpAsync()
@@ -160,12 +200,12 @@ public sealed class ClipboardOverlayService : IClipboardOverlayService
         return _window;
     }
 
-    private async Task LoadHistoryWithPerfAsync(ClipboardOverlayWindow window)
+    private async Task LoadHistoryWithPerfAsync(ClipboardOverlayWindow window, bool force = false)
     {
         var watch = Stopwatch.StartNew();
         try
         {
-            await window.LoadHistoryAsync();
+            await window.LoadHistoryAsync(force);
         }
         finally
         {

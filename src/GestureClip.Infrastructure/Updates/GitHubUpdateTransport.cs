@@ -5,7 +5,8 @@ namespace GestureClip.Infrastructure.Updates;
 
 /// <summary>
 /// Resilient GitHub access for update check/download.
-/// Tries system proxy, direct, and public reverse-proxy mirrors with short per-attempt timeouts.
+/// Tries the official GitHub API through system proxy or direct. Download mirrors are
+/// used only after the official API supplies an integrity-checked asset digest.
 /// Remembers the last successful route for the process lifetime.
 /// </summary>
 public static class GitHubUpdateTransport
@@ -33,13 +34,6 @@ public static class GitHubUpdateTransport
             new("官方 API · 系统代理", OfficialLatestReleaseApi, UseProxy: true, Timeout: TimeSpan.FromSeconds(12)),
             new("官方 API · 直连", OfficialLatestReleaseApi, UseProxy: false, Timeout: TimeSpan.FromSeconds(12)),
         };
-
-        foreach (var prefix in MirrorPrefixes)
-        {
-            var url = prefix + OfficialLatestReleaseApi;
-            routes.Add(new($"镜像 API · 直连 ({HostOf(prefix)})", url, UseProxy: false, Timeout: TimeSpan.FromSeconds(15)));
-            routes.Add(new($"镜像 API · 系统代理 ({HostOf(prefix)})", url, UseProxy: true, Timeout: TimeSpan.FromSeconds(15)));
-        }
 
         return PreferLastSuccess(routes);
     }
@@ -113,85 +107,21 @@ public static class GitHubUpdateTransport
         }
 
         throw new AggregateException(
-            "已尝试系统代理、直连与镜像加速，仍无法访问 GitHub 更新服务。",
+            "已尝试系统代理与直连，仍无法访问 GitHub 官方更新 API。",
             errors);
     }
 
-    public static async Task DownloadToFileAsync(
+    public static Task DownloadToFileAsync(
         string officialDownloadUrl,
         string destinationPath,
+        string expectedSha256,
         CancellationToken cancellationToken)
     {
-        var directory = Path.GetDirectoryName(destinationPath);
-        if (!string.IsNullOrWhiteSpace(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
-        var routes = BuildDownloadRoutes(officialDownloadUrl);
-        var errors = new List<Exception>();
-
-        foreach (var route in routes)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var partialPath = destinationPath + ".part";
-            try
-            {
-                TryDelete(partialPath);
-
-                using var client = UpdateHttpClientFactory.CreateClient(route.UseProxy, route.Timeout);
-                using var response = await client
-                    .GetAsync(route.Url, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-                    .ConfigureAwait(false);
-                if (!response.IsSuccessStatusCode)
-                {
-                    var statusCode = (int)response.StatusCode;
-                    var reason = response.ReasonPhrase;
-                    var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-                    var snippet = string.IsNullOrWhiteSpace(body)
-                        ? reason
-                        : body.Length > 200 ? body[..200] : body;
-                    throw new HttpRequestException(
-                        $"路径 {route.Label} 返回 {statusCode}：{snippet}");
-                }
-
-                await using (var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
-                await using (var destination = new FileStream(
-                    partialPath,
-                    FileMode.Create,
-                    FileAccess.Write,
-                    FileShare.None,
-                    bufferSize: 81920,
-                    useAsync: true))
-                {
-                    await source.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
-                }
-
-                if (File.Exists(destinationPath))
-                {
-                    File.Delete(destinationPath);
-                }
-
-                File.Move(partialPath, destinationPath);
-                RememberSuccess(route);
-                return;
-            }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or InvalidOperationException)
-            {
-                if (cancellationToken.IsCancellationRequested)
-                {
-                    TryDelete(partialPath);
-                    throw;
-                }
-
-                TryDelete(partialPath);
-                errors.Add(new InvalidOperationException($"{route.Label} 失败：{Summarize(ex)}", ex));
-            }
-        }
-
-        throw new AggregateException(
-            "已尝试系统代理、直连与镜像加速，仍无法下载更新包。",
-            errors);
+        var request = new UpdateDownloadRequest(
+            destinationPath,
+            expectedSha256,
+            BuildDownloadRoutes(officialDownloadUrl));
+        return GitHubUpdateDownloader.Default.DownloadAsync(request, cancellationToken);
     }
 
     /// <summary>Expose preferred key for tests.</summary>
@@ -227,7 +157,7 @@ public static class GitHubUpdateTransport
         return reordered;
     }
 
-    private static void RememberSuccess(UpdateHttpRoute route)
+    internal static void RememberSuccess(UpdateHttpRoute route)
     {
         Volatile.Write(ref _preferredRouteKey, RouteKey(route));
     }
@@ -258,20 +188,6 @@ public static class GitHubUpdateTransport
         return string.IsNullOrWhiteSpace(message) ? ex.GetType().Name : message.Trim();
     }
 
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch
-        {
-            // best effort
-        }
-    }
 }
 
 public sealed record UpdateHttpRoute(string Label, string Url, bool UseProxy, TimeSpan Timeout);

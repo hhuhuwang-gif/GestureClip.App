@@ -28,7 +28,7 @@ public sealed partial class MacroRecorderService
     private async Task EnsureGestureHostAsync()
     {
         if (_host is not null) return;
-        _window ??= new MacroRecorderWindow(this) { ShowActivated = false, WindowState = WindowState.Minimized };
+        _window ??= new MacroRecorderWindow(this) { ShowActivated = false, ShowInTaskbar = false, WindowState = WindowState.Minimized };
         _window.Closed += GestureWindowClosed;
         _window.Show();
         AttachHost(_window);

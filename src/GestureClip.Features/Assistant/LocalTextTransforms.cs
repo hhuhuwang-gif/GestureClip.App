@@ -72,6 +72,25 @@ public static partial class LocalTextTransforms
         }
     }
 
+    public static string Base64Encode(string input) => Convert.ToBase64String(Encoding.UTF8.GetBytes(input));
+
+    public static bool TryDecodeBase64(string input, out string output, out string? errorClass)
+    {
+        var compact = MultiWhitespaceRegex().Replace(input, "");
+        try
+        {
+            output = Encoding.UTF8.GetString(Convert.FromBase64String(compact));
+            errorClass = null;
+            return true;
+        }
+        catch (FormatException)
+        {
+            output = input;
+            errorClass = "invalid_base64";
+            return false;
+        }
+    }
+
     public static string UrlEncode(string input) => Uri.EscapeDataString(input);
 
     public static string UrlDecode(string input)
@@ -118,6 +137,52 @@ public static partial class LocalTextTransforms
     {
         var normalized = input.Replace("\r\n", "\n").Replace('\r', '\n');
         return MultiBlankLinesRegex().Replace(normalized, "\n\n").Trim();
+    }
+
+    /// <summary>Strip common Markdown syntax into readable plain text; fenced code content is kept as-is.</summary>
+    public static string MarkdownToPlainText(string input)
+    {
+        if (string.IsNullOrWhiteSpace(input))
+        {
+            return input;
+        }
+
+        var builder = new StringBuilder(input.Length);
+        var inFence = false;
+        foreach (var raw in SplitLines(input))
+        {
+            var trimmed = raw.Trim();
+            if (trimmed.StartsWith("```", StringComparison.Ordinal) || trimmed.StartsWith("~~~", StringComparison.Ordinal))
+            {
+                inFence = !inFence;
+                continue;
+            }
+
+            if (inFence)
+            {
+                builder.Append(raw).Append('\n');
+                continue;
+            }
+
+            if (MarkdownRuleRegex().IsMatch(trimmed))
+            {
+                continue;
+            }
+
+            var line = MarkdownHeadingRegex().Replace(raw, "");
+            line = MarkdownHeadingClosingRegex().Replace(line, "");
+            line = MarkdownQuoteRegex().Replace(line, "");
+            line = MarkdownImageRegex().Replace(line, "$1");
+            line = MarkdownLinkRegex().Replace(line, "$1");
+            line = MarkdownInlineCodeRegex().Replace(line, "$1");
+            line = MarkdownStrongRegex().Replace(line, "$2");
+            line = MarkdownEmphasisRegex().Replace(line, "$1");
+            line = MarkdownStrikeRegex().Replace(line, "$1");
+            line = MarkdownBulletRegex().Replace(line, "• ");
+            builder.Append(line).Append('\n');
+        }
+
+        return CollapseBlankLines(builder.ToString());
     }
 
     /// <summary>Strip simple HTML tags / entities into readable plain text.</summary>
@@ -299,6 +364,563 @@ public static partial class LocalTextTransforms
                k.Equals("mc_eid", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>Remove blank/whitespace-only lines, keeping the remaining lines in order.</summary>
+    public static string RemoveBlankLines(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return input;
+        }
+
+        var kept = SplitLines(input).Where(line => !string.IsNullOrWhiteSpace(line)).ToArray();
+        return string.Join("\n", kept);
+    }
+
+    /// <summary>Remove duplicate lines, keeping the first occurrence in original order.</summary>
+    public static string DedupeLines(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return input;
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var kept = new List<string>();
+        foreach (var line in SplitLines(input))
+        {
+            if (seen.Add(line))
+            {
+                kept.Add(line);
+            }
+        }
+
+        return string.Join("\n", kept);
+    }
+
+    /// <summary>Sort lines ascending (case-insensitive, stable for equal keys).</summary>
+    public static string SortLines(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return input;
+        }
+
+        var lines = SplitLines(input);
+        return string.Join("\n", lines.OrderBy(line => line, StringComparer.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Remove duplicate lines (exact match) and sort ascending (case-insensitive, stable).</summary>
+    public static string UniqueSortedLines(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return input;
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        return string.Join("\n", SplitLines(input)
+            .Where(line => seen.Add(line))
+            .OrderBy(line => line, StringComparer.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Sort lines descending (case-insensitive, stable for equal keys).</summary>
+    public static string SortLinesDescending(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return input;
+        }
+
+        var lines = SplitLines(input);
+        return string.Join("\n", lines.OrderByDescending(line => line, StringComparer.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Trim each line, drop blank lines, and join the rest with single spaces.</summary>
+    public static string JoinLinesWithSpaces(string input) => JoinNonEmptyLines(input, " ");
+
+    /// <summary>Trim each line, drop blank lines, and join the rest as a comma-separated list.</summary>
+    public static string JoinLinesWithCommas(string input) => JoinNonEmptyLines(input, ", ");
+
+    private static string JoinNonEmptyLines(string input, string separator)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return input;
+        }
+
+        var kept = SplitLines(input)
+            .Select(line => line.Trim())
+            .Where(line => line.Length > 0);
+        return string.Join(separator, kept);
+    }
+
+    /// <summary>Trim leading and trailing whitespace on every line, keeping line count.</summary>
+    public static string TrimLines(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return input;
+        }
+
+        var lines = SplitLines(input);
+        for (var index = 0; index < lines.Length; index++)
+        {
+            lines[index] = lines[index].Trim();
+        }
+
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>Reverse line order without changing line content.</summary>
+    public static string ReverseLines(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return input;
+        }
+
+        var lines = SplitLines(input);
+        Array.Reverse(lines);
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>Prefix non-blank lines with sequential numbers (1. / 2. ...).</summary>
+    public static string NumberLines(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return input;
+        }
+
+        var lines = SplitLines(input);
+        var builder = new StringBuilder(input.Length + lines.Length * 3);
+        var number = 1;
+        for (var index = 0; index < lines.Length; index++)
+        {
+            if (index > 0)
+            {
+                builder.Append('\n');
+            }
+
+            var line = lines[index];
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                continue;
+            }
+
+            builder.Append(number++).Append(". ").Append(line);
+        }
+
+        return builder.ToString();
+    }
+
+    /// <summary>Strip common leading list numbers such as "1. ", "2、" or "(3)".</summary>
+    public static string RemoveLineNumbers(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return input;
+        }
+
+        var lines = SplitLines(input);
+        for (var index = 0; index < lines.Length; index++)
+        {
+            lines[index] = LineNumberPrefixRegex().Replace(lines[index], "");
+        }
+
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>Convert full-width ASCII characters and ideographic spaces to half-width.</summary>
+    public static string ToHalfWidth(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return input;
+        }
+
+        var builder = new StringBuilder(input.Length);
+        foreach (var ch in input)
+        {
+            if (ch == '\u3000')
+            {
+                builder.Append(' ');
+            }
+            else if (ch is >= '\uFF01' and <= '\uFF5E')
+            {
+                builder.Append((char)(ch - 0xFEE0));
+            }
+            else
+            {
+                builder.Append(ch);
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    /// <summary>Convert printable ASCII characters and spaces to full-width forms.</summary>
+    public static string ToFullWidth(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return input;
+        }
+
+        var builder = new StringBuilder(input.Length);
+        foreach (var ch in input)
+        {
+            if (ch == ' ')
+            {
+                builder.Append('\u3000');
+            }
+            else if (ch is >= '!' and <= '~')
+            {
+                builder.Append((char)(ch + 0xFEE0));
+            }
+            else
+            {
+                builder.Append(ch);
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    /// <summary>Remove zero-width and other invisible formatting characters.</summary>
+    public static string StripInvisibleCharacters(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return input;
+        }
+
+        var builder = new StringBuilder(input.Length);
+        foreach (var ch in input)
+        {
+            if (!IsInvisibleCharacter(ch))
+            {
+                builder.Append(ch);
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    /// <summary>Extract distinct http(s) URLs in order of appearance.</summary>
+    public static string ExtractUrls(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return "";
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var result = new List<string>();
+        foreach (Match match in UrlInTextRegex().Matches(input))
+        {
+            var raw = match.Value;
+            var terminator = raw.IndexOfAny(UrlTerminators);
+            if (terminator >= 0)
+            {
+                raw = raw[..terminator];
+            }
+
+            var value = raw.TrimEnd('.', ',', ';', ')', ']');
+            if (value.Length > 0 && seen.Add(value))
+            {
+                result.Add(value);
+            }
+        }
+
+        return string.Join("\n", result);
+    }
+
+    /// <summary>Extract distinct numbers (decimals and thousands separators supported) in order of appearance.</summary>
+    public static string ExtractNumbers(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return "";
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var result = new List<string>();
+        foreach (Match match in NumberRegex().Matches(input))
+        {
+            if (seen.Add(match.Value))
+            {
+                result.Add(match.Value);
+            }
+        }
+
+        return string.Join("\n", result);
+    }
+
+    /// <summary>Extract distinct mainland China mobile numbers (11 digits, optional +86/separators) in order.</summary>
+    public static string ExtractPhoneNumbers(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return "";
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var result = new List<string>();
+        foreach (Match match in PhoneNumberRegex().Matches(input))
+        {
+            var digits = new string(match.Value.Where(char.IsAsciiDigit).ToArray());
+            if (digits.Length == 13 && digits.StartsWith("86", StringComparison.Ordinal))
+            {
+                digits = digits[3..];
+            }
+
+            if (digits.Length != 11 || digits[0] != '1' || digits[1] < '3' || digits[1] > '9')
+            {
+                continue;
+            }
+
+            if (seen.Add(digits))
+            {
+                result.Add(digits);
+            }
+        }
+
+        return string.Join("\n", result);
+    }
+
+    /// <summary>Extract distinct e-mail addresses in order of appearance.</summary>
+    public static string ExtractEmails(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return "";
+        }
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var result = new List<string>();
+        foreach (Match match in EmailRegex().Matches(input))
+        {
+            if (seen.Add(match.Value))
+            {
+                result.Add(match.Value);
+            }
+        }
+
+        return string.Join("\n", result);
+    }
+
+    /// <summary>Quick text statistics summary for copy/paste limits.</summary>
+    public static string TextStats(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return "字符数：0\n非空白字符数：0\n行数：0\nUTF-8 字节数：0";
+        }
+
+        var normalized = NormalizeLines(input);
+        var nonWhitespace = 0;
+        foreach (var ch in input)
+        {
+            if (!char.IsWhiteSpace(ch))
+            {
+                nonWhitespace++;
+            }
+        }
+
+        var lineCount = normalized.Split('\n').Length;
+        var bytes = Encoding.UTF8.GetByteCount(input);
+        return $"字符数：{input.Length}\n非空白字符数：{nonWhitespace}\n行数：{lineCount}\nUTF-8 字节数：{bytes}";
+    }
+
+    private static readonly char[] UrlTerminators =
+        ['。', '，', '、', '；', '：', '！', '？', '（', '）', '【', '】', '《', '》', '「', '」', '“', '”', '‘', '’'];
+
+    /// <summary>Transpose tab-separated rows (Excel copy/paste friendly). Rows may be ragged.</summary>
+    public static string TransposeTabSeparated(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return input;
+        }
+
+        var rows = SplitLines(input)
+            .Where(line => line.Length > 0)
+            .Select(line => line.Split('\t'))
+            .ToArray();
+        if (rows.Length == 0)
+        {
+            return "";
+        }
+
+        var columns = rows.Max(row => row.Length);
+        var builder = new StringBuilder(input.Length + columns);
+        for (var column = 0; column < columns; column++)
+        {
+            if (column > 0)
+            {
+                builder.Append('\n');
+            }
+
+            for (var row = 0; row < rows.Length; row++)
+            {
+                if (row > 0)
+                {
+                    builder.Append('\t');
+                }
+
+                if (column < rows[row].Length)
+                {
+                    builder.Append(rows[row][column]);
+                }
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    /// <summary>Convert tab-separated rows (first row = header) into a Markdown table.</summary>
+    public static string TabSeparatedToMarkdownTable(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return input;
+        }
+
+        var rows = SplitLines(input)
+            .Where(line => line.Length > 0)
+            .Select(line => line.Split('\t'))
+            .ToArray();
+        if (rows.Length == 0)
+        {
+            return "";
+        }
+
+        var columns = rows.Max(row => row.Length);
+        var builder = new StringBuilder(input.Length * 2);
+        AppendMarkdownRow(builder, rows[0], columns);
+        builder.Append('\n').Append('|');
+        for (var column = 0; column < columns; column++)
+        {
+            builder.Append(" --- |");
+        }
+
+        for (var row = 1; row < rows.Length; row++)
+        {
+            builder.Append('\n');
+            AppendMarkdownRow(builder, rows[row], columns);
+        }
+
+        return builder.ToString();
+    }
+
+    /// <summary>Convert a Markdown table back into tab-separated rows (paste into Excel).</summary>
+    public static string MarkdownTableToTabSeparated(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return input;
+        }
+
+        var builder = new StringBuilder(input.Length);
+        foreach (var raw in SplitLines(input))
+        {
+            var line = raw.Trim();
+            if (line.Length == 0 || !line.Contains('|'))
+            {
+                continue;
+            }
+
+            var cells = SplitMarkdownRow(line);
+            if (cells.All(IsTableSeparatorCell))
+            {
+                continue;
+            }
+
+            if (builder.Length > 0)
+            {
+                builder.Append('\n');
+            }
+
+            builder.Append(string.Join('\t', cells));
+        }
+
+        return builder.ToString();
+    }
+
+    private static bool IsTableSeparatorCell(string cell)
+    {
+        var inner = cell.Trim(':');
+        return inner.Length > 0 && inner.All(ch => ch == '-');
+    }
+
+    private static string[] SplitMarkdownRow(string line)
+    {
+        if (line.StartsWith('|'))
+        {
+            line = line[1..];
+        }
+
+        if (line.EndsWith('|') && !line.EndsWith("\\|", StringComparison.Ordinal))
+        {
+            line = line[..^1];
+        }
+
+        var cells = new List<string>();
+        var cell = new StringBuilder();
+        for (var index = 0; index < line.Length; index++)
+        {
+            var ch = line[index];
+            if (ch == '\\' && index + 1 < line.Length && line[index + 1] == '|')
+            {
+                cell.Append('|');
+                index++;
+            }
+            else if (ch == '|')
+            {
+                cells.Add(cell.ToString().Trim());
+                cell.Clear();
+            }
+            else
+            {
+                cell.Append(ch);
+            }
+        }
+
+        cells.Add(cell.ToString().Trim());
+        return cells.ToArray();
+    }
+
+    private static void AppendMarkdownRow(StringBuilder builder, string[] cells, int columns)
+    {
+        builder.Append('|');
+        for (var column = 0; column < columns; column++)
+        {
+            var cell = column < cells.Length ? cells[column] : "";
+            builder.Append(' ').Append(cell.Replace("|", "\\|", StringComparison.Ordinal)).Append(" |");
+        }
+    }
+
+    /// <summary>Current local date as yyyy-MM-dd.</summary>
+    public static string FormatDate(DateTimeOffset now) => now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    /// <summary>Current local date and time as yyyy-MM-dd HH:mm.</summary>
+    public static string FormatDateTime(DateTimeOffset now) => now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+
+    /// <summary>Unix timestamp in seconds (UTC).</summary>
+    public static string FormatUnixTimestamp(DateTimeOffset now) => now.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+
+    private static string NormalizeLines(string input) => input.Replace("\r\n", "\n").Replace('\r', '\n');
+
+    private static string[] SplitLines(string input)
+    {
+        var lines = NormalizeLines(input).Split('\n');
+        return lines.Length > 1 && lines[^1].Length == 0 ? lines[..^1] : lines;
+    }
+
+    private static bool IsInvisibleCharacter(char ch) => ch is
+        '\u200B' or '\u200C' or '\u200D' or '\u200E' or '\u200F' or '\u2060' or '\uFEFF' or '\u00AD';
+
     [GeneratedRegex(@"[ \t\f\v]+")]
     private static partial Regex MultiWhitespaceRegex();
 
@@ -334,4 +956,49 @@ public static partial class LocalTextTransforms
 
     [GeneratedRegex(@"https?://[^\s<>""']+", RegexOptions.IgnoreCase)]
     private static partial Regex UrlInTextRegex();
+
+    [GeneratedRegex(@"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")]
+    private static partial Regex EmailRegex();
+
+    [GeneratedRegex(@"(?<!\d)(?:\+?86[-\s]?)?1[3-9]\d(?:[-\s]?\d){8}(?!\d)")]
+    private static partial Regex PhoneNumberRegex();
+
+    [GeneratedRegex(@"(?<![\d.,])(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)")]
+    private static partial Regex NumberRegex();
+
+    [GeneratedRegex(@"^[ \t]{0,3}#{1,6}[ \t]+")]
+    private static partial Regex MarkdownHeadingRegex();
+
+    [GeneratedRegex(@"[ \t]+#+[ \t]*$")]
+    private static partial Regex MarkdownHeadingClosingRegex();
+
+    [GeneratedRegex(@"^[ \t]{0,3}>[ \t]?")]
+    private static partial Regex MarkdownQuoteRegex();
+
+    [GeneratedRegex(@"!\[([^\]]*)\]\([^)]*\)")]
+    private static partial Regex MarkdownImageRegex();
+
+    [GeneratedRegex(@"\[([^\]]+)\]\([^)]*\)")]
+    private static partial Regex MarkdownLinkRegex();
+
+    [GeneratedRegex(@"`([^`]+)`")]
+    private static partial Regex MarkdownInlineCodeRegex();
+
+    [GeneratedRegex(@"(\*\*|__)(?=\S)(.+?)(?<=\S)\1")]
+    private static partial Regex MarkdownStrongRegex();
+
+    [GeneratedRegex(@"\*(?=\S)([^*\n]+?)(?<=\S)\*")]
+    private static partial Regex MarkdownEmphasisRegex();
+
+    [GeneratedRegex(@"~~(?=\S)(.+?)(?<=\S)~~")]
+    private static partial Regex MarkdownStrikeRegex();
+
+    [GeneratedRegex(@"^[ \t]*[-*+][ \t]+")]
+    private static partial Regex MarkdownBulletRegex();
+
+    [GeneratedRegex(@"^([-*_])(?:[ \t]*\1){2,}$")]
+    private static partial Regex MarkdownRuleRegex();
+
+    [GeneratedRegex(@"^\s*(?:\(\d+\)|（\d+）|\[\d+\]|\d+\s*[.、．)）:：])\s*")]
+    private static partial Regex LineNumberPrefixRegex();
 }

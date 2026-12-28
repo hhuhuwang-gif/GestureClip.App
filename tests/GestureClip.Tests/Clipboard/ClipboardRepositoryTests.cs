@@ -399,6 +399,29 @@ public sealed partial class ClipboardRepositoryTests
         Assert.Equal(["recent"], (await repository.SearchAsync("", 10, CancellationToken.None)).Select(item => item.TextContent ?? "").ToArray());
     }
 
+    [Fact]
+    public async Task DeleteExpiredSensitiveAsync_removes_only_old_sensitive_items()
+    {
+        using var database = await TestDatabase.CreateAsync();
+        var repository = new ClipboardRepository(database.ConnectionFactory);
+        await repository.InsertAsync(
+            CreateItemDaysAgo("old-sensitive", "old secret", isPinned: false, daysAgo: 2) with { IsSensitive = true },
+            CancellationToken.None);
+        await repository.InsertAsync(
+            CreateItem("new-sensitive", "new secret", isPinned: false, minutesAgo: 1) with { IsSensitive = true },
+            CancellationToken.None);
+        await repository.InsertAsync(
+            CreateItemDaysAgo("old-normal", "old normal", isPinned: false, daysAgo: 5),
+            CancellationToken.None);
+
+        var deleted = await repository.DeleteExpiredSensitiveAsync(
+            DateTimeOffset.UtcNow.AddHours(-1), CancellationToken.None);
+
+        Assert.Equal(1, deleted);
+        var remaining = await repository.SearchAsync("", 10, CancellationToken.None);
+        Assert.Equal(["new secret", "old normal"], remaining.Select(item => item.TextContent ?? "").ToArray());
+    }
+
     private static ClipboardItem CreateItem(string hashSeed, string text, bool isPinned, int minutesAgo)
     {
         return CreateItem(hashSeed, text, isPinned, DateTimeOffset.UtcNow.AddMinutes(-minutesAgo));
@@ -475,7 +498,8 @@ public sealed partial class ClipboardRepositoryTests
                 [
                     new SqlMigration(1, "initial", InitialMigration.Sql),
                     new SqlMigration(5, "clipboard_image_thumbnails", ClipboardThumbnailMigration.Sql),
-                    new SqlMigration(7, "clipboard_ocr_text", ClipboardOcrMigration.Sql)
+                    new SqlMigration(7, "clipboard_ocr_text", ClipboardOcrMigration.Sql),
+                    new SqlMigration(9, "clipboard_fts_and_pinyin", ClipboardFtsMigration.Sql)
                 ],
                 CancellationToken.None);
             return database;

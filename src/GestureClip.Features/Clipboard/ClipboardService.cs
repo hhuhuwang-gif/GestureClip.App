@@ -45,6 +45,8 @@ public sealed partial class ClipboardService : IClipboardService
     private Channel<ClipboardChangedEventArgs>? _captureQueue;
     private CancellationTokenSource? _queueCancellation;
     private Task? _queueTask;
+    private Task? _sensitiveClearTask;
+    private const int SensitiveAutoClearCheckIntervalSeconds = 60;
     private readonly bool _perfLogEnabled;
     private readonly object _usageSync = new();
     private readonly Dictionary<Guid, int> _pendingUseCounts = [];
@@ -111,6 +113,8 @@ public sealed partial class ClipboardService : IClipboardService
             FullMode = BoundedChannelFullMode.DropOldest
         });
         _queueTask = Task.Run(() => ProcessClipboardQueueAsync(_queueCancellation.Token), CancellationToken.None);
+        _sensitiveClearTask = Task.Run(
+            () => ProcessSensitiveAutoClearAsync(_queueCancellation.Token), CancellationToken.None);
         _clipboardListener.ClipboardChanged += OnClipboardChanged;
         try
         {
@@ -155,10 +159,26 @@ public sealed partial class ClipboardService : IClipboardService
             }
         }
 
+        if (_sensitiveClearTask is not null)
+        {
+            try
+            {
+                await _sensitiveClearTask.WaitAsync(TimeSpan.FromSeconds(1), cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (TimeoutException)
+            {
+                _logger.LogWarning("Sensitive clipboard auto-clear task did not stop within timeout.");
+            }
+        }
+
         _queueCancellation?.Dispose();
         _queueCancellation = null;
         _captureQueue = null;
         _queueTask = null;
+        _sensitiveClearTask = null;
         await FlushPendingUseCountsAsync(cancellationToken);
         _logger.LogInformation("Clipboard text history service stopped.");
     }
@@ -196,6 +216,45 @@ public sealed partial class ClipboardService : IClipboardService
     /// external modules (gesture actions, assistant) rely on when they write the clipboard
     /// themselves and only call <see cref="SuppressCaptureFor"/>.
     /// </summary>
+    private async Task ProcessSensitiveAutoClearAsync(CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            try
+            {
+                var minutes = _settingsService.Get(SettingKeys.PrivacySensitiveAutoClearMinutes, 5);
+                if (minutes > 0)
+                {
+                    var cutoff = DateTimeOffset.UtcNow.AddMinutes(-minutes);
+                    var deleted = await _clipboardRepository.DeleteExpiredSensitiveAsync(cutoff, cancellationToken);
+                    if (deleted > 0)
+                    {
+                        MarkHistoryChanged();
+                        _logger.LogInformation(
+                            "Auto-cleared {Count} expired sensitive clipboard items.", deleted);
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Sensitive clipboard auto-clear failed.");
+            }
+
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(SensitiveAutoClearCheckIntervalSeconds), cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+        }
+    }
+
     private bool ShouldSkipAsInternalEcho(string? textHash, string? imageHash)
     {
         if (textHash is null && imageHash is null)

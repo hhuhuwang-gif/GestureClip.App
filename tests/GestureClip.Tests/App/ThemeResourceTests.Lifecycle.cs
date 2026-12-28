@@ -83,7 +83,8 @@ public sealed partial class ThemeResourceTests
         Assert.Contains("一键覆盖更新", tray);
         Assert.Contains("检查更新", settingsXaml);
         Assert.Contains("一键覆盖更新", settingsXaml);
-        Assert.Contains("GitHub Latest Release", settingsXaml);
+        Assert.Contains("GitHub 官方 API", settingsXaml);
+        Assert.Contains("SHA-256", settingsXaml);
         Assert.Contains("CheckUpdateButton_Click", settingsXaml);
         Assert.Contains("UpdateButton_Click", settingsXaml);
         Assert.Contains("CheckForUpdatesAsync", settingsSource);

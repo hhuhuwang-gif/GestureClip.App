@@ -4,6 +4,7 @@ using GestureClip.App.DependencyInjection;
 using GestureClip.App.Diagnostics;
 using GestureClip.App.Services;
 using GestureClip.Core.Abstractions;
+using GestureClip.Core.Settings;
 using GestureClip.Features.Startup;
 using GestureClip.Infrastructure.Database;
 using GestureClip.Infrastructure.Paths;
@@ -143,6 +144,7 @@ public partial class App : System.Windows.Application
             if (!exitAfterStartup)
             {
                 _ = WarmUpClipboardOverlayAsync(logger);
+                _ = PreloadUpdateInBackgroundAsync(logger);
             }
 
             logger.LogInformation("GestureClip v{AppVersion} started.", appVersion);
@@ -164,6 +166,32 @@ public partial class App : System.Windows.Application
         }
     }
 
+
+    private async Task PreloadUpdateInBackgroundAsync(ILogger logger)
+    {
+        try
+        {
+            var serviceProvider = _serviceProvider;
+            if (serviceProvider is null ||
+                !serviceProvider.GetRequiredService<ISettingsService>()
+                    .Get(SettingKeys.UpdateAutoPreloadEnabled, true))
+            {
+                return;
+            }
+
+            var installer = serviceProvider.GetRequiredService<IUpdateInstallerService>();
+            var prepared = await installer.PrepareUpdateAsync(CancellationToken.None);
+            if (prepared)
+            {
+                logger.LogInformation(
+                    "Update package preloaded in background. Version={Version}", installer.PreparedVersion);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Background update preload skipped or failed.");
+        }
+    }
 
     private async Task WarmUpClipboardOverlayAsync(ILogger logger)
     {

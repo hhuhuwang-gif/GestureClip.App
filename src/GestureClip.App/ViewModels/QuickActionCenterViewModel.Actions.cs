@@ -76,8 +76,6 @@ public sealed partial class QuickActionCenterViewModel
             return;
         }
 
-        PreviewText = result.Success && action.RequiredInput == AssistantInputKind.None
-            ? ""
-            : result.PreviewText ?? "";
+        PreviewText = result.PreviewText ?? "";
     }
 }

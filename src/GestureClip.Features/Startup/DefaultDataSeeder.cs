@@ -78,6 +78,14 @@ public sealed class DefaultDataSeeder
         await SeedSettingAsync(connection, SettingKeys.EdgeTriggerSlideBottomEnabled, "false", "bool", now);
         await SeedSettingAsync(connection, SettingKeys.EdgeTriggerSlideBottomAction, ((int)BuiltInGestureAction.PasteAndEnter).ToString(), "int", now);
         await SeedSettingAsync(connection, SettingKeys.PrivacySuppressSensitive, "true", "bool", now);
+        await SeedSettingAsync(connection, SettingKeys.PrivacySensitiveAutoClearMinutes, "5", "int", now);
+        await SeedSettingAsync(connection, SettingKeys.ClipboardForegroundWorkspaceEnabled, "true", "bool", now);
+        await SeedSettingAsync(connection, SettingKeys.AppClipboardWorkspaceRulesJson, "\"[]\"", "string", now);
+        await SeedSettingAsync(connection, SettingKeys.UpdateAutoPreloadEnabled, "true", "bool", now);
+        await SeedSettingAsync(connection, SettingKeys.UpdateInstallOnExitEnabled, "true", "bool", now);
+        await SeedSettingAsync(connection, SettingKeys.MacroPlaybackSpeed, "1", "double", now);
+        await SeedSettingAsync(connection, SettingKeys.MacroPlaybackRepeatCount, "1", "int", now);
+        await SeedSettingAsync(connection, SettingKeys.MacroLastSelectedPath, "\"\"", "string", now);
         await SeedSettingAsync(connection, SettingKeys.WorkstationEnabled, "true", "bool", now);
         await SeedSettingAsync(connection, SettingKeys.WorkstationMonthlySalary, "0", "decimal", now);
         await SeedSettingAsync(connection, SettingKeys.WorkstationWorkStartTime, "\"09:00\"", "string", now);

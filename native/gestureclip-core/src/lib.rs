@@ -1,3 +1,4 @@
+mod gesture;
 mod pinyin_ranges;
 
 use pinyin_ranges::PINYIN_RANGES;
@@ -115,6 +116,70 @@ pub extern "C" fn gc_pinyin_matches(
     0
 }
 
+/// Scans a packed index (initials bytes + per-entry start offsets) for one keyword.
+/// Writes matching entry indices into output and returns how many were written.
+#[no_mangle]
+pub extern "C" fn gc_pinyin_index_match(
+    data: *const u8,
+    data_len: usize,
+    starts: *const i32,
+    entry_count: usize,
+    keyword: *const u16,
+    keyword_len: usize,
+    output: *mut i32,
+    output_capacity: usize,
+) -> usize {
+    if data.is_null() || starts.is_null() || output.is_null() || keyword.is_null() || entry_count == 0 {
+        return 0;
+    }
+
+    let data = unsafe { std::slice::from_raw_parts(data, data_len) };
+    let starts = unsafe { std::slice::from_raw_parts(starts, entry_count + 1) };
+    let keyword = unsafe { std::slice::from_raw_parts(keyword, keyword_len) };
+    let output = unsafe { std::slice::from_raw_parts_mut(output, output_capacity) };
+
+    let mut target = [0u8; MAX_TARGET_LEN];
+    let target_len = write_target(keyword, &mut target);
+    if target_len == 0 {
+        return 0;
+    }
+    let target = &target[..target_len];
+
+    let mut written = 0;
+    for index in 0..entry_count {
+        if written == output.len() {
+            break;
+        }
+        let start = starts[index];
+        let end = starts[index + 1];
+        if start < 0 || end < start || end as usize > data.len() {
+            continue;
+        }
+        let haystack = &data[start as usize..end as usize];
+        let haystack_len = haystack.len();
+        let first = target[0];
+        let last_start = haystack_len.saturating_sub(target_len);
+        let mut offset = 0usize;
+        let mut matched = false;
+        while offset <= last_start {
+            let Some(relative) = haystack[offset..=last_start].iter().position(|&byte| byte == first) else {
+                break;
+            };
+            let position = offset + relative;
+            if haystack[position..position + target_len] == *target {
+                matched = true;
+                break;
+            }
+            offset = position + 1;
+        }
+        if matched {
+            output[written] = index as i32;
+            written += 1;
+        }
+    }
+    written
+}
+
 /// Exposes one generated initial for tests and the C# GetInitial facade.
 #[no_mangle]
 pub extern "C" fn gc_pinyin_initial(code_unit: u16) -> u8 {
@@ -137,12 +202,43 @@ fn write_target(initials: &[u16], output: &mut [u8; MAX_TARGET_LEN]) -> usize {
     written
 }
 
+const CJK_RANGE_START: u16 = 0x4E00;
+const CJK_RANGE_END: u16 = 0x9FFF;
+const CJK_TABLE_LEN: usize = (CJK_RANGE_END - CJK_RANGE_START + 1) as usize;
+
+const fn build_cjk_initial_table() -> [u8; CJK_TABLE_LEN] {
+    let mut table = [0u8; CJK_TABLE_LEN];
+    let mut index = 0usize;
+    while index < PINYIN_RANGES.len() {
+        let (start, end, initial) = PINYIN_RANGES[index];
+        index += 1;
+        if end < CJK_RANGE_START || start > CJK_RANGE_END {
+            continue;
+        }
+        let clamped_start = if start < CJK_RANGE_START { CJK_RANGE_START } else { start };
+        let clamped_end = if end > CJK_RANGE_END { CJK_RANGE_END } else { end };
+        let mut slot = (clamped_start - CJK_RANGE_START) as usize;
+        let last = (clamped_end - CJK_RANGE_START) as usize;
+        while slot <= last {
+            table[slot] = initial;
+            slot += 1;
+        }
+    }
+    table
+}
+
+static CJK_INITIALS: [u8; CJK_TABLE_LEN] = build_cjk_initial_table();
+
 fn initial_for_code_unit(unit: u16) -> Option<u8> {
-    let index = PINYIN_RANGES.partition_point(|range| range.1 < unit);
-    PINYIN_RANGES
-        .get(index)
-        .filter(|range| range.0 <= unit)
-        .map(|range| range.2)
+    if unit < CJK_RANGE_START || unit > CJK_RANGE_END {
+        return None;
+    }
+    let initial = CJK_INITIALS[(unit - CJK_RANGE_START) as usize];
+    if initial == 0 {
+        None
+    } else {
+        Some(initial)
+    }
 }
 #[cfg(test)]
 mod tests {
@@ -219,6 +315,68 @@ mod tests {
     fn stops_at_max_scan_chars() {
         let text = "微".repeat(MAX_SCAN_CHARS + 1);
         assert_eq!(initials(&text).len(), MAX_SCAN_CHARS);
+    }
+
+    #[test]
+    fn packed_index_scan_returns_matching_entry_indices() {
+        let entries = ["微信", "支付宝", "发送到微信 group", "群聊"];
+        let mut data = Vec::new();
+        let mut starts = vec![0i32];
+        for entry in entries {
+            let units: Vec<u16> = entry.encode_utf16().collect();
+            let length = gc_pinyin_initials_len(units.as_ptr(), units.len());
+            let mut output = vec![0u8; length];
+            let written = gc_pinyin_initials_unbounded(
+                units.as_ptr(),
+                units.len(),
+                output.as_mut_ptr(),
+                output.len(),
+            );
+            output.truncate(written);
+            data.extend_from_slice(&output);
+            data.push(0);
+            starts.push(data.len() as i32);
+        }
+
+        let keyword: Vec<u16> = "wx".encode_utf16().collect();
+        let mut matches = vec![-1i32; entries.len()];
+        let written = gc_pinyin_index_match(
+            data.as_ptr(),
+            data.len(),
+            starts.as_ptr(),
+            entries.len(),
+            keyword.as_ptr(),
+            keyword.len(),
+            matches.as_mut_ptr(),
+            matches.len(),
+        );
+        assert_eq!(&matches[..written], &[0, 2]);
+
+        let noisy: Vec<u16> = " W-X! ".encode_utf16().collect();
+        let written = gc_pinyin_index_match(
+            data.as_ptr(),
+            data.len(),
+            starts.as_ptr(),
+            entries.len(),
+            noisy.as_ptr(),
+            noisy.len(),
+            matches.as_mut_ptr(),
+            matches.len(),
+        );
+        assert_eq!(&matches[..written], &[0, 2]);
+
+        let empty: Vec<u16> = "!!".encode_utf16().collect();
+        let written = gc_pinyin_index_match(
+            data.as_ptr(),
+            data.len(),
+            starts.as_ptr(),
+            entries.len(),
+            empty.as_ptr(),
+            empty.len(),
+            matches.as_mut_ptr(),
+            matches.len(),
+        );
+        assert_eq!(written, 0);
     }
 
     #[test]

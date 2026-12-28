@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using GestureClip.Core.Abstractions;
 using GestureClip.Core.Macros;
 using GestureClip.Features.Macros;
@@ -118,6 +119,91 @@ public sealed class MacroPlaybackTests
         Assert.Contains(error.Flatten().InnerExceptions, item => item.Message == "original injection failure");
         Assert.Contains(error.Flatten().InnerExceptions, item => item.Message == "release failure");
         Assert.Equal(1, progress.CompletedEvents);
+    }
+
+    [Fact]
+    public async Task Playback_speed_scales_recorded_event_delays()
+    {
+        var sink = new RecordingSink();
+        var macro = new RecordedMacro { Events =
+        [
+            new MacroEvent { Kind = MacroEventKind.KeyDown, Code = 65 },
+            new MacroEvent { Kind = MacroEventKind.KeyUp, Code = 65, OffsetTicks = TimeSpan.TicksPerMillisecond * 400 }
+        ] };
+        var watch = Stopwatch.StartNew();
+        await new MacroPlayback(sink).RunAsync(macro, CancellationToken.None, speed: 4d);
+        watch.Stop();
+        Assert.Equal(2, sink.Events.Count);
+        Assert.True(watch.ElapsedMilliseconds < 320, $"4x playback took {watch.ElapsedMilliseconds} ms");
+    }
+
+    [Fact]
+    public async Task Invalid_playback_speed_is_rejected_before_any_input_is_sent()
+    {
+        var sink = new RecordingSink();
+        var macro = new RecordedMacro { Events = [new MacroEvent { Kind = MacroEventKind.Move }] };
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+            () => new MacroPlayback(sink).RunAsync(macro, CancellationToken.None, speed: 0d));
+        Assert.Empty(sink.Events);
+    }
+
+    [Fact]
+    public async Task Repeat_replays_events_multiple_times_and_counts_progress()
+    {
+        var sink = new RecordingSink();
+        var progress = new MacroPlaybackProgress();
+        var macro = new RecordedMacro { Events =
+        [
+            new MacroEvent { Kind = MacroEventKind.XDown, Code = 1 },
+            new MacroEvent { Kind = MacroEventKind.XUp, Code = 1 }
+        ] };
+        await new MacroPlayback(sink).RunAsync(macro, CancellationToken.None, progress, repeat: 3);
+        Assert.Equal(6, sink.Events.Count);
+        Assert.Equal(6, progress.CompletedEvents);
+        Assert.Equal(
+            new uint[] { 1, 1, 1 },
+            sink.Events.Where(item => item.Kind == MacroEventKind.XDown).Select(item => item.Code).ToArray());
+    }
+
+    [Fact]
+    public async Task Repeat_reports_completed_repetitions_and_ignores_cancelled_ones()
+    {
+        var sink = new RecordingSink();
+        var progress = new MacroPlaybackProgress();
+        var macro = new RecordedMacro { Events = [new MacroEvent { Kind = MacroEventKind.Move }, new MacroEvent { Kind = MacroEventKind.Move }] };
+        await new MacroPlayback(sink).RunAsync(macro, CancellationToken.None, progress, repeat: 3);
+        Assert.Equal(3, progress.CompletedRepetitions);
+        Assert.Equal(6, progress.CompletedEvents);
+
+        using var cancellation = new CancellationTokenSource();
+        var cancelledProgress = new MacroPlaybackProgress();
+        var sent = 0;
+        var cancellingSink = new RecordingSink { OnSend = _ => { if (++sent == 2) cancellation.Cancel(); } };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => new MacroPlayback(cancellingSink).RunAsync(macro, cancellation.Token, cancelledProgress, repeat: 3));
+        Assert.Equal(1, cancelledProgress.CompletedRepetitions);
+        Assert.Equal(2, cancelledProgress.CompletedEvents);
+    }
+
+    [Fact]
+    public async Task Repeat_releases_unfinished_press_between_repetitions()
+    {
+        var sink = new RecordingSink();
+        var macro = new RecordedMacro { Events = [new MacroEvent { Kind = MacroEventKind.KeyDown, Code = 65 }] };
+        await new MacroPlayback(sink).RunAsync(macro, CancellationToken.None, repeat: 2);
+        Assert.Equal(
+            new[] { MacroEventKind.KeyDown, MacroEventKind.KeyUp, MacroEventKind.KeyDown, MacroEventKind.KeyUp },
+            sink.Events.Select(item => item.Kind));
+    }
+
+    [Fact]
+    public async Task Invalid_repeat_count_is_rejected_before_any_input_is_sent()
+    {
+        var sink = new RecordingSink();
+        var macro = new RecordedMacro { Events = [new MacroEvent { Kind = MacroEventKind.Move }] };
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+            () => new MacroPlayback(sink).RunAsync(macro, CancellationToken.None, repeat: 0));
+        Assert.Empty(sink.Events);
     }
 
     private sealed class RecordingSink : IMacroInputSink

@@ -27,6 +27,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton(new DatabaseOptions { DatabasePath = paths.DatabasePath });
         services.AddSingleton<ISqliteConnectionFactory, SqliteConnectionFactory>();
         services.AddSingleton<SqlMigrationRunner>();
+        services.AddSingleton<ClipboardFtsBackfillService>();
         services.AddSingleton<DatabaseInitializer>();
         services.AddSingleton<ISettingsService, SqliteSettingsService>();
         services.AddSingleton<ISystemPermissionService, SystemPermissionService>();

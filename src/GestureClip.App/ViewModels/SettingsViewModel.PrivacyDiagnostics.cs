@@ -205,4 +205,109 @@ public sealed partial class SettingsViewModel
         AppSmartPasteRules.Remove(item);
         SmartPasteRulesStatusText = $"已删除 {item.ProcessName}。";
     }
+
+    private async Task LoadWorkspaceRulesAsync()
+    {
+        if (_appWorkspaceRuleService is null)
+        {
+            return;
+        }
+
+        var items = await _appWorkspaceRuleService.GetAllAsync(CancellationToken.None);
+        AppWorkspaceRules.Clear();
+        foreach (var item in items)
+        {
+            AppWorkspaceRules.Add(new AppWorkspaceRuleViewModel(
+                item, UpdateWorkspaceRuleAsync, DeleteWorkspaceRuleAsync));
+        }
+    }
+
+    private async Task AddWorkspaceRuleAsync()
+    {
+        if (_appWorkspaceRuleService is null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (string.IsNullOrWhiteSpace(NewWorkspaceProcessName))
+            {
+                WorkspaceRulesStatusText = "请先填写进程名，例如 Code.exe。";
+                return;
+            }
+
+            await _appWorkspaceRuleService.SetAsync(
+                NewWorkspaceProcessName,
+                NewWorkspaceFilter,
+                NewWorkspaceKeyword,
+                note: null,
+                CancellationToken.None);
+            var name = NewWorkspaceProcessName;
+            NewWorkspaceProcessName = "";
+            NewWorkspaceKeyword = "";
+            await LoadWorkspaceRulesAsync();
+            WorkspaceRulesStatusText = $"已添加工作区：{name} → {NewWorkspaceFilter}。";
+        }
+        catch (Exception ex)
+        {
+            WorkspaceRulesStatusText = $"添加失败：{ex.Message}";
+        }
+    }
+
+    private async Task AddForegroundWorkspaceRuleAsync()
+    {
+        if (_appWorkspaceRuleService is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var processName = _foregroundAppService.GetCurrent().ProcessName;
+            if (string.IsNullOrWhiteSpace(processName))
+            {
+                WorkspaceRulesStatusText = "无法获取当前前台进程。请切换到目标窗口后再点一次。";
+                return;
+            }
+
+            NewWorkspaceProcessName = processName;
+            await _appWorkspaceRuleService.SetAsync(
+                processName,
+                NewWorkspaceFilter,
+                NewWorkspaceKeyword,
+                note: "前台窗口一键添加",
+                CancellationToken.None);
+            await LoadWorkspaceRulesAsync();
+            WorkspaceRulesStatusText = $"已为前台进程 {processName} 设置工作区。";
+        }
+        catch (Exception ex)
+        {
+            WorkspaceRulesStatusText = $"添加前台工作区失败：{ex.Message}";
+        }
+    }
+
+    private async Task UpdateWorkspaceRuleAsync(AppWorkspaceRuleViewModel item)
+    {
+        if (_appWorkspaceRuleService is null)
+        {
+            return;
+        }
+
+        await _appWorkspaceRuleService.SetAsync(
+            item.ProcessName, item.Filter, item.Keyword, item.Note, CancellationToken.None);
+        WorkspaceRulesStatusText = $"已更新 {item.ProcessName}。";
+    }
+
+    private async Task DeleteWorkspaceRuleAsync(AppWorkspaceRuleViewModel item)
+    {
+        if (_appWorkspaceRuleService is null)
+        {
+            return;
+        }
+
+        await _appWorkspaceRuleService.DeleteAsync(item.ProcessName, CancellationToken.None);
+        AppWorkspaceRules.Remove(item);
+        WorkspaceRulesStatusText = $"已删除 {item.ProcessName}。";
+    }
 }

@@ -16,6 +16,10 @@ internal sealed class MacroMetadataReader
     private DateTimeOffset? _createdAt;
     private bool _rootObject;
     private bool _rootClosed;
+    private bool _inEvents;
+    private int _eventCount;
+    private long _durationTicks;
+    private string? _eventProperty;
 
     internal static async Task<MacroLibraryEntry> ReadAsync(string path, CancellationToken cancellationToken)
     {
@@ -55,6 +59,7 @@ internal sealed class MacroMetadataReader
         while (reader.Read())
         {
             if (reader.CurrentDepth == 0) ReadRootToken(reader.TokenType);
+            if (_inEvents) ReadEventToken(ref reader);
             if (reader.CurrentDepth != 1) continue;
             if (reader.TokenType == JsonTokenType.PropertyName) { _property = reader.GetString(); continue; }
             ReadMetadataValue(ref reader);
@@ -89,13 +94,50 @@ internal sealed class MacroMetadataReader
                     throw new InvalidDataException("录制时间无效。");
                 _createdAt = createdAt;
                 break;
+            case nameof(RecordedMacro.Events):
+                if (reader.TokenType == JsonTokenType.StartArray) _inEvents = true;
+                break;
         }
+    }
+
+    // Count events and remember the last offset while streaming; events are never materialized.
+    private void ReadEventToken(ref Utf8JsonReader reader)
+    {
+        if (reader.TokenType == JsonTokenType.EndArray && reader.CurrentDepth == 1)
+        {
+            _inEvents = false;
+            _eventProperty = null;
+            return;
+        }
+
+        if (reader.CurrentDepth == 2 && reader.TokenType == JsonTokenType.StartObject)
+        {
+            _eventCount++;
+            return;
+        }
+
+        if (reader.CurrentDepth != 3) return;
+        if (reader.TokenType == JsonTokenType.PropertyName)
+        {
+            _eventProperty = reader.GetString();
+            return;
+        }
+
+        if (_eventProperty == nameof(MacroEvent.OffsetTicks) &&
+            reader.TokenType == JsonTokenType.Number &&
+            reader.TryGetInt64(out var ticks) &&
+            ticks > _durationTicks)
+        {
+            _durationTicks = ticks;
+        }
+
+        _eventProperty = null;
     }
 
     private MacroLibraryEntry CreateEntry(string path)
     {
         if (!_rootObject || !_rootClosed || _version != 1 || _name is null || _createdAt is null)
             throw new InvalidDataException("不支持的版本或缺少录制名称、时间。");
-        return new MacroLibraryEntry(path, _name, _createdAt.Value);
+        return new MacroLibraryEntry(path, _name, _createdAt.Value, _eventCount, TimeSpan.FromTicks(_durationTicks));
     }
 }

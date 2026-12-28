@@ -23,7 +23,7 @@ public sealed partial class ClipboardOverlayViewModel : INotifyPropertyChanged
     private const int TextPreviewLength = 120;
     private const int SelectedImagePreviewPixelWidth = 320;
     private const int MaxInlineImagePreviewBytes = 512 * 1024;
-    private const int SmartSearchBatchSize = 200;
+    private const int SmartSearchBatchSize = 2000;
     private const string RegexSearchPrefix = "re:";
     private const string DefaultShortcutHint =
         "拼音/re:正则 · Alt+数字粘贴 · Shift+Enter纯文本 · Ctrl+Enter粘贴不关 · Ctrl+Tab切分类";

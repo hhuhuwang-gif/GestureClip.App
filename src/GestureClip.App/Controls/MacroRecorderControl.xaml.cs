@@ -29,6 +29,17 @@ public partial class MacroRecorderControl : System.Windows.Controls.UserControl
     }
     private void Stop_Click(object sender, RoutedEventArgs e) => _recorder!.StopPlayback();
     private async void Save_Click(object sender, RoutedEventArgs e) => await _recorder!.SaveRecordingAsync();
+    private async void Rename_Click(object sender, RoutedEventArgs e) => await _recorder!.RenameSelectedAsync();
+    private async void Delete_Click(object sender, RoutedEventArgs e)
+    {
+        var answer = System.Windows.MessageBox.Show(
+            Window.GetWindow(this),
+            "删除后无法恢复。确定删除所选操作宏吗？",
+            "删除操作宏",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (answer == MessageBoxResult.Yes) await _recorder!.DeleteSelectedAsync();
+    }
     private void OpenFolder_Click(object sender, RoutedEventArgs e)
     {
         try

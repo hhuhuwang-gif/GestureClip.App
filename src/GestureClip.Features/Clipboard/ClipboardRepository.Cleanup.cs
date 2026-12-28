@@ -75,6 +75,18 @@ WHERE Id IN @Ids;
         }
     }
 
+    public async Task<int> DeleteExpiredSensitiveAsync(DateTimeOffset cutoff, CancellationToken cancellationToken)
+    {
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken);
+        return await connection.ExecuteAsync(
+            """
+DELETE FROM ClipboardItems
+WHERE IsSensitive = 1
+  AND CreatedAt < @Cutoff;
+""",
+            new { Cutoff = cutoff.ToUniversalTime().ToString("O") });
+    }
+
     public async Task<int> CleanupAsync(int maxItems, int retentionDays, CancellationToken cancellationToken)
     {
         var safeMaxItems = maxItems > 0 ? maxItems : DefaultMaxItems;

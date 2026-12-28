@@ -18,7 +18,20 @@ public sealed partial class MacroRecorderService
     private int _playEventCount;
     private string _idleHeading = "准备就绪";
 
-    public string PlaybackTime => $"{_watch.Elapsed:hh\\:mm\\:ss} / {_playDuration:hh\\:mm\\:ss} · {_playProgress.CompletedEvents}/{_playEventCount} 项";
+    public string PlaybackTime
+    {
+        get
+        {
+            var text = $"{_watch.Elapsed:hh\\:mm\\:ss} / {_playDuration:hh\\:mm\\:ss} · {_playProgress.CompletedEvents}/{_playEventCount} 项";
+            if (PlaybackRepeatCount <= 1)
+            {
+                return text;
+            }
+
+            var repetition = Math.Min(_playProgress.CompletedRepetitions + 1, PlaybackRepeatCount);
+            return $"{text} · 第 {repetition}/{PlaybackRepeatCount} 轮";
+        }
+    }
     public double PlaybackPercent => _playEventCount == 0 ? 0
         : (double)_playProgress.CompletedEvents / _playEventCount * 100;
 

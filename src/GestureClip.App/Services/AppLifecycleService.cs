@@ -190,8 +190,8 @@ public sealed partial class AppLifecycleService : IAppLifecycleService
         try
         {
             var result = System.Windows.MessageBox.Show(
-                "将下载 GitHub 最新便携包，关闭当前程序后覆盖本目录并重启。\n\n" +
-                "下载会自动尝试系统代理、直连与镜像加速。\n" +
+                "将下载并校验 GitHub 最新安装包或便携包，关闭当前程序后覆盖本目录并重启。\n\n" +
+                "下载支持断点续传；镜像下载的安装包也必须通过 GitHub 官方 SHA-256 校验。\n" +
                 "剪贴板历史与设置在 %LOCALAPPDATA%\\GestureClip，不会被删除。\n\n是否继续？",
                 "一键覆盖更新",
                 MessageBoxButton.YesNo,
@@ -228,7 +228,27 @@ public sealed partial class AppLifecycleService : IAppLifecycleService
 
         IsExplicitExit = true;
         _logger.LogInformation("Explicit application exit requested.");
+        var settingsService = _serviceProvider.GetService<ISettingsService>();
+        var installOnExit = settingsService?.Get(Core.Settings.SettingKeys.UpdateInstallOnExitEnabled, true) ?? true;
         await StopRuntimeAsync();
+        if (installOnExit)
+        {
+            try
+            {
+                var installer = _serviceProvider.GetService<IUpdateInstallerService>();
+                if (installer is { HasPreparedUpdate: true })
+                {
+                    await installer.ApplyPreparedUpdateAsync(CancellationToken.None);
+                    _logger.LogInformation(
+                        "Prepared update applied during exit. Version={Version}", installer.PreparedVersion);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to apply prepared update on exit.");
+            }
+        }
+
         await System.Windows.Application.Current.Dispatcher.InvokeAsync(() =>
         {
             System.Windows.Application.Current.Shutdown();

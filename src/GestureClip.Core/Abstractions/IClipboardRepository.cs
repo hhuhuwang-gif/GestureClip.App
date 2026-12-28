@@ -86,6 +86,11 @@ public interface IClipboardRepository : IClipboardSearchIndex
 
     Task<int> CleanupAsync(int maxItems, int retentionDays, CancellationToken cancellationToken);
 
+    Task<int> DeleteExpiredSensitiveAsync(DateTimeOffset cutoff, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(0);
+    }
+
     private static bool MatchesFilter(ClipboardItem item, ClipboardContentFilter filter)
     {
         return filter switch

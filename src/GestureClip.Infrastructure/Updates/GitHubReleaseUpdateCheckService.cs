@@ -76,5 +76,6 @@ public sealed class GitHubReleaseUpdateCheckService : IUpdateCheckService
 
     public sealed record GitHubReleaseAsset(
         [property: JsonPropertyName("name")] string Name,
-        [property: JsonPropertyName("browser_download_url")] string BrowserDownloadUrl);
+        [property: JsonPropertyName("browser_download_url")] string BrowserDownloadUrl,
+        [property: JsonPropertyName("digest")] string? Digest = null);
 }

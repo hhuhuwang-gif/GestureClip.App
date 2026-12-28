@@ -65,6 +65,8 @@ public sealed class AssistantActionExecutor : IAssistantActionExecutor
             {
                 BuiltInAssistantActionCatalog.OpenSettingsId => ExecuteOpenSettings(),
                 BuiltInAssistantActionCatalog.ExportDiagnosticsId => await ExecuteExportDiagnosticsAsync(cancellationToken),
+                BuiltInAssistantActionCatalog.InsertCurrentDateId or BuiltInAssistantActionCatalog.InsertCurrentDateTimeId or BuiltInAssistantActionCatalog.InsertUnixTimestampId
+                    => await ExecuteInsertActionAsync(definition, request, cancellationToken),
                 _ => await ExecuteTextActionAsync(definition, request, cancellationToken)
             };
 
@@ -125,6 +127,33 @@ public sealed class AssistantActionExecutor : IAssistantActionExecutor
             return Fail(errorClass ?? "transform_failed", errorMessage ?? "处理失败。", input.Length);
         }
 
+        return await DeliverOutputAsync(definition, request, output, input.Length, generated: false, cancellationToken);
+    }
+
+    private async Task<AssistantActionResult> ExecuteInsertActionAsync(
+        AssistantActionDefinition definition,
+        AssistantActionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var now = DateTimeOffset.Now;
+        var output = definition.Id switch
+        {
+            BuiltInAssistantActionCatalog.InsertCurrentDateId => LocalTextTransforms.FormatDate(now),
+            BuiltInAssistantActionCatalog.InsertCurrentDateTimeId => LocalTextTransforms.FormatDateTime(now),
+            _ => LocalTextTransforms.FormatUnixTimestamp(now)
+        };
+
+        return await DeliverOutputAsync(definition, request, output, inputLength: 0, generated: true, cancellationToken);
+    }
+
+    private async Task<AssistantActionResult> DeliverOutputAsync(
+        AssistantActionDefinition definition,
+        AssistantActionRequest request,
+        string output,
+        int inputLength,
+        bool generated,
+        CancellationToken cancellationToken)
+    {
         var outputKind = request.OutputOverride ?? definition.DefaultOutput;
         if (outputKind is AssistantOutputKind.Clipboard or AssistantOutputKind.Paste)
         {
@@ -139,15 +168,15 @@ public sealed class AssistantActionExecutor : IAssistantActionExecutor
 
         var message = outputKind switch
         {
-            AssistantOutputKind.Paste => "已处理并粘贴。",
-            AssistantOutputKind.Clipboard => "已处理并复制到系统剪贴板。",
+            AssistantOutputKind.Paste => generated ? "已粘贴。" : "已处理并粘贴。",
+            AssistantOutputKind.Clipboard => generated ? "已复制到系统剪贴板。" : "已处理并复制到系统剪贴板。",
             _ => "已生成预览。"
         };
 
         _logger.LogInformation(
             "Assistant action completed. ActionId={ActionId} InputLength={InputLength} OutputLength={OutputLength} Output={Output}",
             definition.Id,
-            input.Length,
+            inputLength,
             output.Length,
             outputKind);
 
@@ -155,7 +184,7 @@ public sealed class AssistantActionExecutor : IAssistantActionExecutor
             Success: true,
             PreviewText: TruncatePreview(output),
             Message: message,
-            InputLength: input.Length,
+            InputLength: inputLength,
             OutputLength: output.Length);
     }
 
@@ -209,6 +238,20 @@ public sealed class AssistantActionExecutor : IAssistantActionExecutor
             case BuiltInAssistantActionCatalog.UrlEncodeId:
                 output = LocalTextTransforms.UrlEncode(input);
                 return true;
+            case BuiltInAssistantActionCatalog.Base64EncodeId:
+                output = LocalTextTransforms.Base64Encode(input);
+                return true;
+            case BuiltInAssistantActionCatalog.Base64DecodeId:
+                if (!LocalTextTransforms.TryDecodeBase64(input, out output, out errorClass))
+                {
+                    errorMessage = "不是有效的 Base64 文本。";
+                    return false;
+                }
+
+                return true;
+            case BuiltInAssistantActionCatalog.MarkdownToTextId:
+                output = LocalTextTransforms.MarkdownToPlainText(input);
+                return true;
             case BuiltInAssistantActionCatalog.UrlDecodeId:
                 output = LocalTextTransforms.UrlDecode(input);
                 return true;
@@ -229,6 +272,100 @@ public sealed class AssistantActionExecutor : IAssistantActionExecutor
                 return true;
             case BuiltInAssistantActionCatalog.CleanUrlId:
                 output = LocalTextTransforms.CleanTrackingUrls(input);
+                return true;
+            case BuiltInAssistantActionCatalog.RemoveBlankLinesId:
+                output = LocalTextTransforms.RemoveBlankLines(input);
+                return true;
+            case BuiltInAssistantActionCatalog.DedupeLinesId:
+                output = LocalTextTransforms.DedupeLines(input);
+                return true;
+            case BuiltInAssistantActionCatalog.SortLinesId:
+                output = LocalTextTransforms.SortLines(input);
+                return true;
+            case BuiltInAssistantActionCatalog.SortLinesDescId:
+                output = LocalTextTransforms.SortLinesDescending(input);
+                return true;
+            case BuiltInAssistantActionCatalog.UniqueSortedLinesId:
+                output = LocalTextTransforms.UniqueSortedLines(input);
+                return true;
+            case BuiltInAssistantActionCatalog.JoinLinesSpacesId:
+                output = LocalTextTransforms.JoinLinesWithSpaces(input);
+                return true;
+            case BuiltInAssistantActionCatalog.JoinLinesCommasId:
+                output = LocalTextTransforms.JoinLinesWithCommas(input);
+                return true;
+            case BuiltInAssistantActionCatalog.TrimLinesId:
+                output = LocalTextTransforms.TrimLines(input);
+                return true;
+            case BuiltInAssistantActionCatalog.ReverseLinesId:
+                output = LocalTextTransforms.ReverseLines(input);
+                return true;
+            case BuiltInAssistantActionCatalog.NumberLinesId:
+                output = LocalTextTransforms.NumberLines(input);
+                return true;
+            case BuiltInAssistantActionCatalog.RemoveLineNumbersId:
+                output = LocalTextTransforms.RemoveLineNumbers(input);
+                return true;
+            case BuiltInAssistantActionCatalog.ToHalfWidthId:
+                output = LocalTextTransforms.ToHalfWidth(input);
+                return true;
+            case BuiltInAssistantActionCatalog.ToFullWidthId:
+                output = LocalTextTransforms.ToFullWidth(input);
+                return true;
+            case BuiltInAssistantActionCatalog.StripInvisibleId:
+                output = LocalTextTransforms.StripInvisibleCharacters(input);
+                return true;
+            case BuiltInAssistantActionCatalog.ExtractUrlsId:
+                output = LocalTextTransforms.ExtractUrls(input);
+                if (output.Length == 0)
+                {
+                    errorClass = "no_match";
+                    errorMessage = "没有找到链接。";
+                    return false;
+                }
+
+                return true;
+            case BuiltInAssistantActionCatalog.ExtractEmailsId:
+                output = LocalTextTransforms.ExtractEmails(input);
+                if (output.Length == 0)
+                {
+                    errorClass = "no_match";
+                    errorMessage = "没有找到邮箱地址。";
+                    return false;
+                }
+
+                return true;
+            case BuiltInAssistantActionCatalog.ExtractNumbersId:
+                output = LocalTextTransforms.ExtractNumbers(input);
+                if (output.Length == 0)
+                {
+                    errorClass = "no_match";
+                    errorMessage = "没有找到数字。";
+                    return false;
+                }
+
+                return true;
+            case BuiltInAssistantActionCatalog.ExtractPhonesId:
+                output = LocalTextTransforms.ExtractPhoneNumbers(input);
+                if (output.Length == 0)
+                {
+                    errorClass = "no_match";
+                    errorMessage = "没有找到手机号。";
+                    return false;
+                }
+
+                return true;
+            case BuiltInAssistantActionCatalog.TextStatsId:
+                output = LocalTextTransforms.TextStats(input);
+                return true;
+            case BuiltInAssistantActionCatalog.TransposeTsvId:
+                output = LocalTextTransforms.TransposeTabSeparated(input);
+                return true;
+            case BuiltInAssistantActionCatalog.TsvToMarkdownId:
+                output = LocalTextTransforms.TabSeparatedToMarkdownTable(input);
+                return true;
+            case BuiltInAssistantActionCatalog.MarkdownToTsvId:
+                output = LocalTextTransforms.MarkdownTableToTabSeparated(input);
                 return true;
             default:
                 errorClass = "unknown_action";

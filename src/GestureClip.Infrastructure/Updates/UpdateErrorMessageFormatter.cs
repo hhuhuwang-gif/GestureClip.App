@@ -1,3 +1,4 @@
+using System.IO;
 using System.Net.Http;
 using System.Text;
 
@@ -10,11 +11,19 @@ public static class UpdateErrorMessageFormatter
         var flattened = Flatten(exception);
         var combined = string.Join("\n", flattened.Select(ex => ex.ToString()));
 
+        if (LooksLikeIntegrityFailure(flattened))
+        {
+            return
+                "更新包未通过 SHA-256 完整性校验，程序已拒绝安装。\n\n" +
+                "文件可能下载不完整，或镜像返回了错误内容。请稍后重试，" +
+                "也可从 GitHub Release 手动下载最新版。";
+        }
+
         if (LooksLikeDeadLocalProxy(combined))
         {
             return
                 "检测到本机代理（如 7890 端口）可能没有启动。\n" +
-                "程序已自动尝试：系统代理 → 直连 → 镜像加速，仍失败。\n\n" +
+                "检查更新会尝试系统代理与直连，下载安装包时还可切换镜像。\n\n" +
                 "建议：\n" +
                 "1. 打开 Clash / V2Ray 等代理软件，或\n" +
                 "2. 关闭系统代理后再试，或\n" +
@@ -24,7 +33,7 @@ public static class UpdateErrorMessageFormatter
         if (LooksLikeTimeout(flattened, combined))
         {
             return
-                "连接 GitHub 超时（已尝试系统代理、直连与镜像加速）。\n\n" +
+                "连接 GitHub 超时（检查更新尝试系统代理与直连，下载时还可切换镜像）。\n\n" +
                 "建议检查网络，或打开 Release 页面手动下载安装包。";
         }
 
@@ -33,7 +42,7 @@ public static class UpdateErrorMessageFormatter
             combined.Contains("镜像", StringComparison.Ordinal))
         {
             return
-                "无法稳定访问 GitHub 更新服务（已自动切换系统代理 / 直连 / 镜像）。\n\n" +
+                "无法稳定访问 GitHub 更新服务。检查更新使用官方 API（系统代理或直连），下载安装包时还可切换镜像。\n\n" +
                 "可稍后重试，或打开 Release 页面手动下载最新 zip 覆盖安装（本地历史与设置会保留）。";
         }
 
@@ -76,6 +85,12 @@ public static class UpdateErrorMessageFormatter
                raw.Contains("127.0.0.1:1080", StringComparison.OrdinalIgnoreCase) ||
                raw.Contains("127.0.0.1:7897", StringComparison.OrdinalIgnoreCase);
     }
+
+    private static bool LooksLikeIntegrityFailure(IReadOnlyList<Exception> exceptions) =>
+        exceptions.Any(exception =>
+            exception is InvalidDataException ||
+            exception.InnerException is InvalidDataException ||
+            exception.Message.Contains("SHA-256", StringComparison.OrdinalIgnoreCase));
 
     private static bool LooksLikeTimeout(IReadOnlyList<Exception> exceptions, string raw)
     {

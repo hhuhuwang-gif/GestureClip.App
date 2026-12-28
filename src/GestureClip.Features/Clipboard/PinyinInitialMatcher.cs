@@ -23,16 +23,12 @@ public static class PinyinInitialMatcher
             return false;
         }
 
-        var target = initials.Trim().ToLowerInvariant();
-        if (target.Length == 0)
-        {
-            return false;
-        }
-
+        // The Rust side lowercases ASCII letters and ignores non-alphanumeric
+        // characters, so passing the raw query avoids a per-call string allocation.
         fixed (char* textPointer = text)
-        fixed (char* targetPointer = target)
+        fixed (char* targetPointer = initials)
         {
-            return NativeMethods.Matches(textPointer, text.Length, targetPointer, target.Length) == 1;
+            return NativeMethods.Matches(textPointer, text.Length, targetPointer, initials.Length) == 1;
         }
     }
 
@@ -70,6 +66,38 @@ public static class PinyinInitialMatcher
         }
     }
 
+    /// <summary>
+    /// Writes the ASCII initial sequence into <paramref name="output"/> without allocating.
+    /// Returns the number of bytes written; matches <see cref="BuildInitialSequence"/>.
+    /// </summary>
+    internal static unsafe int WriteInitials(string? text, Span<byte> output)
+    {
+        if (string.IsNullOrEmpty(text) || output.IsEmpty)
+        {
+            return 0;
+        }
+
+        fixed (char* textPointer = text)
+        fixed (byte* outputPointer = output)
+        {
+            return NativeMethods.InitialsUnbounded(textPointer, text.Length, outputPointer, output.Length);
+        }
+    }
+
+    /// <summary>
+    /// Builds the persisted three-field initials string (preview, text, OCR) separated by U+0001.
+    /// Empty fields are empty segments so the layout is stable.
+    /// </summary>
+    public static string BuildCombinedInitials(string? previewText, string? textContent, string? ocrText)
+    {
+        return string.Concat(
+            BuildInitialSequence(previewText ?? string.Empty),
+            "\u0001",
+            BuildInitialSequence(textContent ?? string.Empty),
+            "\u0001",
+            BuildInitialSequence(ocrText ?? string.Empty));
+    }
+
     /// <summary>Pinyin initial for a CJK unified ideograph, or null when unknown.</summary>
     public static char? GetInitial(char character)
     {
@@ -82,7 +110,7 @@ public static class PinyinInitialMatcher
         return initial == 0 ? null : (char)initial;
     }
 
-    private static unsafe class NativeMethods
+    internal static unsafe class NativeMethods
     {
         private const string LibraryName = "gestureclip_core";
 
@@ -97,5 +125,10 @@ public static class PinyinInitialMatcher
 
         [DllImport(LibraryName, EntryPoint = "gc_pinyin_matches", ExactSpelling = true)]
         internal static extern byte Matches(char* text, int textLength, char* initials, int initialsLength);
+
+        [DllImport(LibraryName, EntryPoint = "gc_pinyin_index_match", ExactSpelling = true)]
+        internal static extern nuint IndexMatch(
+            byte* data, nuint dataLength, int* starts, nuint entryCount,
+            char* keyword, nuint keywordLength, int* output, nuint outputCapacity);
     }
 }

@@ -29,6 +29,7 @@ public static class FeaturesServiceCollectionExtensions
         services.AddSingleton<IClipboardService, ClipboardService>();
         services.AddSingleton<IAppBlacklistService, AppBlacklistService>();
         services.AddSingleton<IAppSmartPasteRuleService, AppSmartPasteRuleService>();
+        services.AddSingleton<IAppWorkspaceRuleService, AppWorkspaceRuleService>();
         AddGestureServices(services);
         services.AddSingleton<IFeatureToggleService, FeatureToggleService>();
         services.AddSingleton<IFirstRunOnboardingService, FirstRunOnboardingService>();

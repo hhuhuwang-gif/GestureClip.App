@@ -49,6 +49,25 @@ public sealed partial class ClipboardRepositoryTests
     }
 
     [Fact]
+    public async Task ReadSearchIndex_allows_pages_larger_than_search_result_limit()
+    {
+        const int itemCount = 205;
+        using var database = await TestDatabase.CreateAsync();
+        var repository = new ClipboardRepository(database.ConnectionFactory);
+        for (var index = 0; index < itemCount; index++)
+        {
+            await repository.InsertAsync(
+                CreateItem($"index-page-{index}", $"page text {index}", false, minutesAgo: index),
+                CancellationToken.None);
+        }
+
+        var entries = await repository.ReadSearchIndexAsync(
+            new ClipboardSearchIndexPage(itemCount, 0, ClipboardContentFilter.All), CancellationToken.None);
+
+        Assert.Equal(itemCount, entries.Count);
+    }
+
+    [Fact]
     public async Task GetDisplayItems_preserves_match_order_and_loads_thumbnail_without_full_image()
     {
         using var database = await TestDatabase.CreateAsync();
@@ -70,7 +89,7 @@ public sealed partial class ClipboardRepositoryTests
     [Fact]
     public async Task GetDisplayItems_returns_all_matches_across_sql_parameter_batches()
     {
-        const int itemCount = 205;
+        const int itemCount = 905;
         using var database = await TestDatabase.CreateAsync();
         var repository = new ClipboardRepository(database.ConnectionFactory);
         var items = Enumerable.Range(0, itemCount)

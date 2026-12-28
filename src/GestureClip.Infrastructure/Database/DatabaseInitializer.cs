@@ -6,15 +6,18 @@ public sealed class DatabaseInitializer
 {
     private readonly ISqliteConnectionFactory _connectionFactory;
     private readonly SqlMigrationRunner _migrationRunner;
+    private readonly ClipboardFtsBackfillService _ftsBackfill;
     private readonly ILogger<DatabaseInitializer> _logger;
 
     public DatabaseInitializer(
         ISqliteConnectionFactory connectionFactory,
         SqlMigrationRunner migrationRunner,
+        ClipboardFtsBackfillService ftsBackfill,
         ILogger<DatabaseInitializer> logger)
     {
         _connectionFactory = connectionFactory;
         _migrationRunner = migrationRunner;
+        _ftsBackfill = ftsBackfill;
         _logger = logger;
     }
 
@@ -37,8 +40,12 @@ public sealed class DatabaseInitializer
         {
             new SqlMigration(6, "workstation_hub_stats", WorkstationHubMigration.Sql),
             new SqlMigration(7, "clipboard_ocr_text", ClipboardOcrMigration.Sql),
-            new SqlMigration(8, "clipboard_recent_activity_index", ClipboardRecentActivityIndexMigration.Sql)
+            new SqlMigration(8, "clipboard_recent_activity_index", ClipboardRecentActivityIndexMigration.Sql),
+            new SqlMigration(9, "clipboard_fts_and_pinyin", ClipboardFtsMigration.Sql),
+            new SqlMigration(10, "clipboard_fts_text_only", ClipboardFtsTextOnlyMigration.Sql)
         }, cancellationToken);
+
+        await _ftsBackfill.InitializeAsync(cancellationToken);
 
         _logger.LogInformation("Database migrations initialized.");
     }

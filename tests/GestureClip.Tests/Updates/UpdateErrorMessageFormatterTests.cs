@@ -13,7 +13,7 @@ public sealed class UpdateErrorMessageFormatterTests
         var message = UpdateErrorMessageFormatter.ToUserMessage(exception);
 
         Assert.Contains("本机代理", message);
-        Assert.Contains("镜像", message);
+        Assert.Contains("系统代理与直连", message);
         Assert.DoesNotContain("127.0.0.1:7890", message);
         Assert.DoesNotContain("积极拒绝", message);
     }
@@ -32,18 +32,31 @@ public sealed class UpdateErrorMessageFormatterTests
     }
 
     [Fact]
-    public void ToUserMessage_for_aggregate_multi_path_failure_mentions_mirrors()
+    public void ToUserMessage_for_aggregate_multi_path_failure_explains_update_paths()
     {
         var exception = new AggregateException(
-            "已尝试系统代理、直连与镜像加速，仍无法访问 GitHub 更新服务。",
+            "已尝试系统代理与直连，仍无法访问 GitHub 官方更新 API。",
             new HttpRequestException("timeout"),
             new TaskCanceledException("canceled"));
 
         var message = UpdateErrorMessageFormatter.ToUserMessage(exception);
 
-        Assert.Contains("镜像", message);
-        Assert.True(
-            message.Contains("超时", StringComparison.Ordinal) ||
-            message.Contains("无法", StringComparison.Ordinal));
+        Assert.Contains("超时", message);
+        Assert.Contains("系统代理与直连", message);
+    }
+
+    [Fact]
+    public void ToUserMessage_explains_sha256_integrity_rejection()
+    {
+        var exception = new AggregateException(
+            new InvalidOperationException(
+                "线路失败",
+                new InvalidDataException("下载的更新包未通过 SHA-256 校验。")));
+
+        var message = UpdateErrorMessageFormatter.ToUserMessage(exception);
+
+        Assert.Contains("SHA-256", message);
+        Assert.Contains("拒绝安装", message);
+        Assert.Contains("Release", message);
     }
 }

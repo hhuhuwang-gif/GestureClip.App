@@ -11,17 +11,17 @@ public sealed class GitHubUpdateTransportTests
     }
 
     [Fact]
-    public void BuildApiRoutes_starts_with_official_proxy_then_direct_then_mirrors()
+    public void BuildApiRoutes_uses_only_official_api_proxy_and_direct()
     {
         var routes = GitHubUpdateTransport.BuildApiRoutes();
 
-        Assert.True(routes.Count >= 4);
+        Assert.Equal(2, routes.Count);
         Assert.Equal(GitHubUpdateTransport.OfficialLatestReleaseApi, routes[0].Url);
         Assert.True(routes[0].UseProxy);
         Assert.Equal(GitHubUpdateTransport.OfficialLatestReleaseApi, routes[1].Url);
         Assert.False(routes[1].UseProxy);
-        Assert.Contains(routes, route => route.Url.Contains("ghfast.top", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(routes, route => route.Url.Contains("gh-proxy.com", StringComparison.OrdinalIgnoreCase));
+        Assert.All(routes, route =>
+            Assert.Equal(GitHubUpdateTransport.OfficialLatestReleaseApi, route.Url));
     }
 
     [Fact]

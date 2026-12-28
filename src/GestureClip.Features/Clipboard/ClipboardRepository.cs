@@ -8,10 +8,14 @@ namespace GestureClip.Features.Clipboard;
 public sealed partial class ClipboardRepository : IClipboardRepository
 {
     private readonly ISqliteConnectionFactory _connectionFactory;
+    private readonly ClipboardFtsBackfillService? _ftsBackfill;
 
-    public ClipboardRepository(ISqliteConnectionFactory connectionFactory)
+    public ClipboardRepository(
+        ISqliteConnectionFactory connectionFactory,
+        ClipboardFtsBackfillService? ftsBackfill = null)
     {
         _connectionFactory = connectionFactory;
+        _ftsBackfill = ftsBackfill;
     }
 
     public async Task<ClipboardItem?> FindByHashAsync(string hash, CancellationToken cancellationToken)
@@ -40,11 +44,11 @@ LIMIT 1;
             """
 INSERT INTO ClipboardItems (
     Id, ContentType, TextContent, PreviewText, Hash, PlainTextHash, SourceApp, SourceProcess,
-    ThumbnailContent, IsPinned, IsFavorite, IsSensitive, UseCount, CreatedAt, UpdatedAt, LastUsedAt, OcrText
+    ThumbnailContent, IsPinned, IsFavorite, IsSensitive, UseCount, CreatedAt, UpdatedAt, LastUsedAt, OcrText, PinyinInitials
 )
 SELECT
     @Id, @ContentType, @TextContent, @PreviewText, @Hash, @PlainTextHash, @SourceApp, @SourceProcess,
-    @ThumbnailContent, @IsPinned, @IsFavorite, @IsSensitive, @UseCount, @CreatedAt, @UpdatedAt, @LastUsedAt, @OcrText
+    @ThumbnailContent, @IsPinned, @IsFavorite, @IsSensitive, @UseCount, @CreatedAt, @UpdatedAt, @LastUsedAt, @OcrText, @PinyinInitials
 WHERE NOT EXISTS (
     SELECT 1
     FROM ClipboardItems
@@ -127,6 +131,8 @@ WHERE BlockClipboard = 1
             item.ThumbnailContent,
             item.OcrText,
             item.PreviewText,
+            PinyinInitials = PinyinInitialMatcher.BuildCombinedInitials(
+                item.PreviewText, item.TextContent, item.OcrText),
             item.Hash,
             item.PlainTextHash,
             item.SourceApp,

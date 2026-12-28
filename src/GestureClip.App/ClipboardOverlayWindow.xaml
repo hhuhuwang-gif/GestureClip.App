@@ -511,9 +511,38 @@
 
                                     </StackPanel>
                                 </Grid>
+                                <Border x:Name="SensitiveMask"
+                                        Grid.ColumnSpan="3"
+                                        Panel.ZIndex="2"
+                                        CornerRadius="7"
+                                        Background="#F2FFFFFF"
+                                        IsHitTestVisible="False"
+                                        Visibility="Collapsed">
+                                    <StackPanel Orientation="Horizontal"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center">
+                                        <TextBlock Text="敏感内容已隐藏"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="#B45309" />
+                                        <TextBlock Text="  ·  悬停查看"
+                                                   FontSize="11"
+                                                   Foreground="#B45309" />
+                                    </StackPanel>
+                                </Border>
                             </Grid>
                         </Border>
                         <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsSensitive}" Value="True">
+                                <Setter TargetName="SensitiveMask" Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsSensitive}" Value="True" />
+                                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="SensitiveMask" Property="Visibility" Value="Collapsed" />
+                            </MultiDataTrigger>
                             <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
                                 <Setter TargetName="ItemCard" Property="BorderBrush" Value="{DynamicResource BrushPrimaryBright}" />
                                 <Setter TargetName="QuickActionsHost" Property="ContentTemplate" Value="{StaticResource ClipboardQuickActions}" />

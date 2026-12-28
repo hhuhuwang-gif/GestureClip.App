@@ -122,6 +122,9 @@ WHERE Id = @Id;
         CancellationToken cancellationToken)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken);
+        var ocrText = await connection.ExecuteScalarAsync<string?>(
+            "SELECT OcrText FROM ClipboardItems WHERE Id = @Id;",
+            new { Id = id.ToString() });
 
         await connection.ExecuteAsync(
             """
@@ -130,6 +133,7 @@ SET TextContent = @TextContent,
     PreviewText = @PreviewText,
     Hash = @Hash,
     PlainTextHash = @PlainTextHash,
+    PinyinInitials = @PinyinInitials,
     UpdatedAt = @UpdatedAt
 WHERE Id = @Id AND ContentType = 'text';
 """,
@@ -140,6 +144,7 @@ WHERE Id = @Id AND ContentType = 'text';
                 PreviewText = preview,
                 Hash = hash,
                 PlainTextHash = plainTextHash,
+                PinyinInitials = PinyinInitialMatcher.BuildCombinedInitials(preview, text, ocrText),
                 UpdatedAt = DateTimeOffset.UtcNow.ToString("O")
             });
     }
@@ -163,10 +168,14 @@ WHERE Id = @Id;
     public async Task SetOcrTextAsync(Guid id, string? ocrText, CancellationToken cancellationToken)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken);
+        var source = await connection.QuerySingleOrDefaultAsync<PinyinSourceRow>(
+            "SELECT PreviewText, TextContent FROM ClipboardItems WHERE Id = @Id;",
+            new { Id = id.ToString() });
         await connection.ExecuteAsync(
             """
 UPDATE ClipboardItems
 SET OcrText = @OcrText,
+    PinyinInitials = @PinyinInitials,
     UpdatedAt = @UpdatedAt
 WHERE Id = @Id;
 """,
@@ -174,7 +183,15 @@ WHERE Id = @Id;
             {
                 Id = id.ToString(),
                 OcrText = ocrText,
+                PinyinInitials = PinyinInitialMatcher.BuildCombinedInitials(
+                    source?.PreviewText, source?.TextContent, ocrText),
                 UpdatedAt = DateTimeOffset.UtcNow.ToString("O")
             });
+    }
+
+    private sealed class PinyinSourceRow
+    {
+        public string? PreviewText { get; set; }
+        public string? TextContent { get; set; }
     }
 }

@@ -6,25 +6,47 @@ namespace GestureClip.Features.Macros;
 
 public sealed class MacroPlayback(IMacroInputSink sink)
 {
-    public Task RunAsync(RecordedMacro macro, CancellationToken cancellationToken, MacroPlaybackProgress? progress = null) =>
-        Task.Run(() => RunCoreAsync(macro, cancellationToken, progress), cancellationToken);
+    public Task RunAsync(RecordedMacro macro, CancellationToken cancellationToken, MacroPlaybackProgress? progress = null, double speed = 1d, int repeat = 1)
+    {
+        if (double.IsNaN(speed) || double.IsInfinity(speed) || speed <= 0)
+        {
+            return Task.FromException(new ArgumentOutOfRangeException(nameof(speed)));
+        }
 
-    private async Task RunCoreAsync(RecordedMacro macro, CancellationToken cancellationToken, MacroPlaybackProgress? progress)
+        if (repeat < 1)
+        {
+            return Task.FromException(new ArgumentOutOfRangeException(nameof(repeat)));
+        }
+
+        return Task.Run(() => RunCoreAsync(macro, cancellationToken, progress, speed, repeat), cancellationToken);
+    }
+
+    private async Task RunCoreAsync(RecordedMacro macro, CancellationToken cancellationToken, MacroPlaybackProgress? progress, double speed, int repeat)
     {
         macro.Validate();
         var held = new Dictionary<(MacroEventKind, uint), MacroEvent>();
-        var watch = Stopwatch.StartNew();
         Exception? playbackFailure = null;
         try
         {
-            foreach (var input in macro.Events)
+            for (var repetition = 0; repetition < repeat; repetition++)
             {
-                var delay = TimeSpan.FromTicks(input.OffsetTicks) - watch.Elapsed;
-                if (delay > TimeSpan.Zero) await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
-                cancellationToken.ThrowIfCancellationRequested();
-                sink.Send(input);
-                TrackHeld(held, input);
-                progress?.Advance();
+                var watch = Stopwatch.StartNew();
+                foreach (var input in macro.Events)
+                {
+                    var target = TimeSpan.FromTicks((long)Math.Round(input.OffsetTicks / speed));
+                    var delay = target - watch.Elapsed;
+                    if (delay > TimeSpan.Zero) await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    sink.Send(input);
+                    TrackHeld(held, input);
+                    progress?.Advance();
+                }
+
+                // Release anything left pressed before the next repetition starts.
+                var pending = held.Values.ToArray();
+                held.Clear();
+                ReleaseHeld(pending);
+                progress?.CompleteRepetition();
             }
         }
         catch (Exception error) { playbackFailure = error; throw; }

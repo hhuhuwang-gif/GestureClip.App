@@ -26,6 +26,20 @@
                         <Button Grid.Column="2" Content="回放  F9" Click="Play_Click" IsEnabled="{Binding CanPlay}" Style="{StaticResource SecondaryButtonStyle}" Height="44" MinWidth="0" Padding="8,0" />
                         <Button Grid.Column="4" Content="中止  Esc" Click="Stop_Click" IsEnabled="{Binding IsPlaying}" Style="{StaticResource DangerButtonStyle}" Height="44" MinWidth="0" Padding="8,0" />
                     </Grid>
+                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                        <TextBlock Text="回放速度" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextSecondary}" />
+                        <ComboBox ItemsSource="{Binding PlaybackSpeedOptions}" SelectedItem="{Binding PlaybackSpeed, Mode=TwoWay}" IsEnabled="{Binding CanChoose}" Width="92" Margin="10,0,10,0" MinHeight="32" AutomationProperties.Name="回放速度" ToolTip="按原时序的倍数回放，1× 为原始速度。">
+                            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding StringFormat={}{0}×}" /></DataTemplate></ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock Text="0.5× 慢放 · 2× 加速" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource BrushTextSecondary}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <TextBlock Text="循环次数" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextSecondary}" />
+                        <ComboBox ItemsSource="{Binding PlaybackRepeatOptions}" SelectedItem="{Binding PlaybackRepeatCount, Mode=TwoWay}" IsEnabled="{Binding CanChoose}" Width="92" Margin="10,0,10,0" MinHeight="32" AutomationProperties.Name="循环次数" ToolTip="回放时连续重复执行的次数。">
+                            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding StringFormat={}{0} 次}" /></DataTemplate></ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock Text="循环回放，Esc 可随时中止" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource BrushTextSecondary}" />
+                    </StackPanel>
                 </StackPanel>
             </Border>
             <TextBlock Text="鼠标滑动快捷操作" FontSize="16" FontWeight="SemiBold" Margin="0,24,0,8" />
@@ -51,9 +65,13 @@
             <TextBlock Text="{Binding LibrarySummary}" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,0,10" />
             <ComboBox ItemsSource="{Binding Files}" SelectedValuePath="Path" SelectedValue="{Binding SelectedPath, Mode=TwoWay}" IsEnabled="{Binding CanChoose}" MinHeight="44"
                       AutomationProperties.Name="选择已保存的操作宏" ToolTip="{Binding SelectedPath}">
-                <ComboBox.ItemTemplate><DataTemplate><StackPanel Margin="0,3"><TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" /><TextBlock Text="{Binding CreatedAt, StringFormat=录制于 {0:yyyy-MM-dd HH:mm:ss}}" FontSize="11" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,4,0,0" /></StackPanel></DataTemplate></ComboBox.ItemTemplate>
+                <ComboBox.ItemTemplate><DataTemplate><StackPanel Margin="0,3"><TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" /><TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,4,0,0" /></StackPanel></DataTemplate></ComboBox.ItemTemplate>
             </ComboBox>
+            <TextBlock Text="所选宏名称（可修改后重命名）" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,14,0,8" />
+            <TextBox Text="{Binding SelectedName, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanManageSelection}" AutomationProperties.Name="所选宏名称" MinHeight="40" ToolTip="修改名称后点击“重命名所选”保存。" />
             <WrapPanel Margin="0,12,0,24">
+                <Button Content="重命名所选" Click="Rename_Click" IsEnabled="{Binding CanManageSelection}" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,12,0" />
+                <Button Content="删除所选" Click="Delete_Click" IsEnabled="{Binding CanManageSelection}" Style="{StaticResource DangerButtonStyle}" Height="36" Margin="0,0,12,0" />
                 <Button Content="打开宏文件夹" Click="OpenFolder_Click" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,12,0" />
                 <Button Content="重新保存录制" Click="Save_Click" IsEnabled="{Binding CanSaveRecording}" Style="{StaticResource SecondaryButtonStyle}" Height="36" />
             </WrapPanel>

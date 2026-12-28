@@ -23,14 +23,25 @@ public static class ReleasePackageSelector
     public sealed record SelectedPackage(
         PackageKind Kind,
         string Name,
-        string BrowserDownloadUrl);
+        string BrowserDownloadUrl,
+        string? Digest);
 
     public static SelectedPackage? Select(
-        IEnumerable<GitHubReleaseUpdateCheckService.GitHubReleaseAsset> assets)
+        IEnumerable<GitHubReleaseUpdateCheckService.GitHubReleaseAsset> assets,
+        bool preferPortable = false)
     {
         var list = assets?
             .Where(a => !string.IsNullOrWhiteSpace(a.Name) && !string.IsNullOrWhiteSpace(a.BrowserDownloadUrl))
             .ToArray() ?? [];
+
+        if (preferPortable)
+        {
+            var portableFirst = SelectPortable(list);
+            if (portableFirst is not null)
+            {
+                return portableFirst;
+            }
+        }
 
         // 1) Dedicated setup executable
         var setupExe = list.FirstOrDefault(a =>
@@ -39,7 +50,11 @@ public static class ReleasePackageSelector
             a.Name.Contains("GestureClip", StringComparison.OrdinalIgnoreCase));
         if (setupExe is not null)
         {
-            return new SelectedPackage(PackageKind.SetupExe, setupExe.Name, setupExe.BrowserDownloadUrl);
+            return new SelectedPackage(
+                PackageKind.SetupExe,
+                setupExe.Name,
+                setupExe.BrowserDownloadUrl,
+                setupExe.Digest);
         }
 
         // 2) Setup zip (contains Setup.cmd)
@@ -48,19 +63,30 @@ public static class ReleasePackageSelector
             a.Name.Contains(SetupExeMarker, StringComparison.OrdinalIgnoreCase));
         if (setupZip is not null)
         {
-            return new SelectedPackage(PackageKind.SetupZip, setupZip.Name, setupZip.BrowserDownloadUrl);
+            return new SelectedPackage(
+                PackageKind.SetupZip,
+                setupZip.Name,
+                setupZip.BrowserDownloadUrl,
+                setupZip.Digest);
         }
 
         // 3) Portable full app zip (legacy)
+        return SelectPortable(list);
+    }
+
+    private static SelectedPackage? SelectPortable(
+        GitHubReleaseUpdateCheckService.GitHubReleaseAsset[] list)
+    {
         var portable = list.FirstOrDefault(a =>
             a.Name.EndsWith(PortableZipSuffix, StringComparison.OrdinalIgnoreCase) &&
             a.Name.Contains("GestureClip", StringComparison.OrdinalIgnoreCase) &&
             !a.Name.Contains(SetupExeMarker, StringComparison.OrdinalIgnoreCase));
-        if (portable is not null)
-        {
-            return new SelectedPackage(PackageKind.PortableZip, portable.Name, portable.BrowserDownloadUrl);
-        }
-
-        return null;
+        return portable is null
+            ? null
+            : new SelectedPackage(
+                PackageKind.PortableZip,
+                portable.Name,
+                portable.BrowserDownloadUrl,
+                portable.Digest);
     }
 }

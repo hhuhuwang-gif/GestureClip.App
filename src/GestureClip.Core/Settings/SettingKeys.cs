@@ -77,6 +77,11 @@ public static class SettingKeys
     public const string EdgeTriggerSlideBottomAction = "EdgeTrigger.Slide.Bottom.Action";
     public const string PrivacySuppressSensitive = "Privacy.SuppressSensitive";
     public const string PrivacySuppressPasswordFields = "Privacy.SuppressPasswordFields";
+    public const string PrivacySensitiveAutoClearMinutes = "Privacy.SensitiveAutoClearMinutes";
+    public const string ClipboardForegroundWorkspaceEnabled = "Clipboard.ForegroundWorkspace.Enabled";
+    public const string AppClipboardWorkspaceRulesJson = "App.ClipboardWorkspaceRulesJson";
+    public const string UpdateAutoPreloadEnabled = "Update.AutoPreloadEnabled";
+    public const string UpdateInstallOnExitEnabled = "Update.InstallOnExitEnabled";
     public const string WorkstationEnabled = "Workstation.Enabled";
     public const string WorkstationMonthlySalary = "Workstation.MonthlySalary";
     public const string WorkstationWorkStartTime = "Workstation.WorkStartTime";
@@ -111,6 +116,9 @@ public static class SettingKeys
     public const string WorkstationEnableOverworkReminder = "Workstation.OverworkReminder.Enabled";
     public const string WorkstationOverworkReminderIntervalMinutes = "Workstation.OverworkReminder.IntervalMinutes";
     public const string WorkstationOverworkHighRiskAfterHours = "Workstation.OverworkReminder.HighRiskAfterHours";
+    public const string MacroPlaybackSpeed = "Macro.PlaybackSpeed";
+    public const string MacroPlaybackRepeatCount = "Macro.PlaybackRepeatCount";
+    public const string MacroLastSelectedPath = "Macro.LastSelectedPath";
     public const string WorkstationEnableHudTimeColor = "Workstation.HudTimeColor.Enabled";
     public const string WorkstationEnableStrongOverworkWarning = "Workstation.OverworkReminder.StrongWarning.Enabled";
     public const string WorkstationOverworkReminderCanSnooze = "Workstation.OverworkReminder.CanSnooze";

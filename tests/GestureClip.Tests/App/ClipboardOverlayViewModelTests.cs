@@ -86,7 +86,7 @@ public sealed partial class ClipboardOverlayViewModelTests
         await WaitForAsync(() => service.SearchKeywords.Count == 2);
 
         Assert.Equal(["abc", ""], service.SearchKeywords);
-        Assert.Equal([50, 200], service.SearchLimits);
+        Assert.Equal([50, 2000], service.SearchLimits);
     }
 
     [Fact]

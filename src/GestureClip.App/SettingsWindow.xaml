@@ -2070,6 +2070,117 @@
                                 </StackPanel>
                             </Border>
 
+                            <TextBlock Text="剪贴板 · 前台工作区" Style="{StaticResource SettingsGroupTitleStyle}" Margin="2,28,0,12" />
+                            <Border Style="{StaticResource SettingsListContainerStyle}" HorizontalAlignment="Stretch" Margin="0,0,0,8">
+                                <StackPanel>
+                                    <Border Style="{StaticResource SettingsFormRowStyle}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Margin="0,0,16,0">
+                                                <TextBlock Text="按前台应用自动切换工作区" FontSize="14" FontWeight="Medium" />
+                                                <TextBlock Text="打开剪贴板浮层时，按来源进程自动套用筛选与关键词；无规则时恢复正常视图。"
+                                                           Style="{StaticResource MutedTextStyle}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <CheckBox Grid.Column="1"
+                                                      Style="{StaticResource SettingsToggleCheckBoxStyle}"
+                                                      ToolTip="按前台应用自动切换"
+                                                      IsChecked="{Binding ClipboardForegroundWorkspaceEnabled, Mode=TwoWay}" />
+                                        </Grid>
+                                    </Border>
+                                    <Border Style="{StaticResource SettingsFormRowStyle}">
+                                        <StackPanel>
+                                            <TextBlock Text="为指定进程设置打开浮层时的筛选类型和搜索关键词（关键词可留空）。"
+                                                       TextWrapping="Wrap"
+                                                       Style="{StaticResource MutedTextStyle}" />
+                                            <Grid Margin="0,12,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="120" />
+                                                    <ColumnDefinition Width="160" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox Text="{Binding NewWorkspaceProcessName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                         MinHeight="36"
+                                                         VerticalContentAlignment="Center"
+                                                         Margin="0,0,8,0"
+                                                         ToolTip="例如 Code.exe" />
+                                                <ComboBox Grid.Column="1"
+                                                          ItemsSource="{Binding WorkspaceFilterOptions}"
+                                                          SelectedItem="{Binding NewWorkspaceFilter, Mode=TwoWay}"
+                                                          Height="36"
+                                                          Margin="0,0,8,0"
+                                                          VerticalContentAlignment="Center" />
+                                                <TextBox Grid.Column="2"
+                                                         Text="{Binding NewWorkspaceKeyword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                         MinHeight="36"
+                                                         VerticalContentAlignment="Center"
+                                                         Margin="0,0,8,0"
+                                                         ToolTip="搜索关键词（可留空）" />
+                                                <StackPanel Grid.Column="3" Orientation="Horizontal">
+                                                    <Button Content="添加"
+                                                            Style="{StaticResource SettingsPrimaryActionButtonStyle}"
+                                                            Width="72"
+                                                            Height="36"
+                                                            Margin="0,0,8,0"
+                                                            Command="{Binding AddWorkspaceRuleCommand}" />
+                                                    <Button Content="用前台窗口"
+                                                            Style="{StaticResource SettingsSecondaryActionButtonStyle}"
+                                                            Width="108"
+                                                            Height="36"
+                                                            Margin="0"
+                                                            Command="{Binding AddForegroundWorkspaceRuleCommand}" />
+                                                </StackPanel>
+                                            </Grid>
+                                            <TextBlock Text="{Binding WorkspaceRulesStatusText}"
+                                                       Style="{StaticResource MutedTextStyle}"
+                                                       Margin="0,10,0,0"
+                                                       TextWrapping="Wrap" />
+                                            <TextBlock Margin="0,8,0,0" FontSize="12" Style="{StaticResource MutedTextStyle}"
+                                                       Text="筛选类型：All=全部 · Pinned=固定 · Favorites=片段 · Text=文本 · Images=图片 · Links=链接" />
+                                        </StackPanel>
+                                    </Border>
+                                    <ItemsControl ItemsSource="{Binding AppWorkspaceRules}" HorizontalContentAlignment="Stretch">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Style="{StaticResource SettingsFormRowStyle}" Padding="20,12" MinHeight="52">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="120" />
+                                                            <ColumnDefinition Width="160" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding ProcessName}" FontWeight="Medium" />
+                                                            <TextBlock Text="{Binding Note}" Style="{StaticResource MutedTextStyle}" FontSize="12" />
+                                                        </StackPanel>
+                                                        <ComboBox Grid.Column="1"
+                                                                  ItemsSource="{Binding DataContext.WorkspaceFilterOptions, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                  SelectedItem="{Binding Filter, Mode=TwoWay}"
+                                                                  Height="32"
+                                                                  Margin="0,0,8,0"
+                                                                  VerticalContentAlignment="Center" />
+                                                        <TextBox Grid.Column="2"
+                                                                 Text="{Binding Keyword, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                                 Height="32"
+                                                                 VerticalContentAlignment="Center"
+                                                                 Margin="0,0,8,0"
+                                                                 ToolTip="打开浮层时预填的搜索关键词" />
+                                                        <Button Grid.Column="3"
+                                                                Content="删除"
+                                                                Style="{StaticResource SettingsDangerTextButtonStyle}"
+                                                                Command="{Binding DeleteCommand}" />
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+
                             <TextBlock x:Name="SectionPrivacyList" Text="屏蔽名单" Style="{StaticResource SettingsGroupTitleStyle}" Margin="2,28,0,12" />
                             <Border Style="{StaticResource SettingsListContainerStyle}" HorizontalAlignment="Stretch">
                                 <ItemsControl ItemsSource="{Binding AppBlacklistItems}"
@@ -2122,6 +2233,30 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                            </Border>
+
+                            <TextBlock Text="敏感内容保护" Style="{StaticResource SettingsGroupTitleStyle}" Margin="2,28,0,12" />
+                            <Border Style="{StaticResource SettingsListContainerStyle}" HorizontalAlignment="Stretch">
+                                <Border Style="{StaticResource SettingsFormRowStyle}" BorderThickness="0">
+                                    <Grid HorizontalAlignment="Stretch">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+                                            <TextBlock Text="敏感记录自动清除" FontSize="14" FontWeight="Medium" />
+                                            <TextBlock Text="密码管理器或敏感页面来源会被标记为敏感；浮层中默认遮罩，超时后自动从历史删除。"
+                                                       Style="{StaticResource MutedTextStyle}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <ComboBox Grid.Column="1"
+                                                  Width="120"
+                                                  VerticalAlignment="Center"
+                                                  ItemsSource="{Binding SensitiveAutoClearOptions}"
+                                                  SelectedItem="{Binding SelectedSensitiveAutoClearOption, Mode=TwoWay}"
+                                                  DisplayMemberPath="Label"
+                                                  ToolTip="敏感记录保留时长" />
+                                    </Grid>
+                                </Border>
                             </Border>
                         </StackPanel>
                     </controls:SmoothScrollViewer>
@@ -2551,11 +2686,43 @@
                                     <TextBlock Text="覆盖更新会重启程序，本地历史与设置会保留。" Style="{StaticResource BoardBodyStyle}" Margin="0,8,0,0" />
                                 </StackPanel>
                             </Border>
+                            <Border Style="{StaticResource BoardCardStyle}" Margin="0,0,0,24">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,16,0">
+                                            <TextBlock Text="启动后在后台预下载更新" FontSize="14" FontWeight="Medium" />
+                                            <TextBlock Text="发现新版本时提前下载并通过 SHA-256 校验，退出时可直接安装，减少等待。"
+                                                       Style="{StaticResource MutedTextStyle}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <CheckBox Grid.Column="1"
+                                                  VerticalAlignment="Center"
+                                                  IsChecked="{Binding UpdateAutoPreloadEnabled, Mode=TwoWay}" />
+                                    </Grid>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,16,0">
+                                            <TextBlock Text="退出时自动安装已准备的更新" FontSize="14" FontWeight="Medium" />
+                                            <TextBlock Text="仅在后台已成功准备好更新包时生效；本地历史与设置会保留。"
+                                                       Style="{StaticResource MutedTextStyle}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <CheckBox Grid.Column="1"
+                                                  VerticalAlignment="Center"
+                                                  IsChecked="{Binding UpdateInstallOnExitEnabled, Mode=TwoWay}" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
                             <Expander Header="更新方式与权限说明" Style="{StaticResource BoardHubDetailStyle}" Content="{Binding}">
                                 <Expander.ContentTemplate>
                                     <DataTemplate>
                                         <StackPanel Margin="24,0,24,16">
-                                            <TextBlock Text="检查更新会比较当前版本与 GitHub Latest Release。网络不佳时会依次尝试系统代理、直连与镜像加速；也可从 Release 页面手动下载。"
+                                            <TextBlock Text="检查更新会通过 GitHub 官方 API 读取 Latest Release（系统代理或直连）。更新包支持断点续传与镜像加速，并在安装前校验 GitHub 提供的 SHA-256 摘要；也可从 Release 页面手动下载。"
                                                        Style="{StaticResource BoardBodyStyle}" />
                                             <TextBlock Text="控制管理员权限窗口时，请以管理员身份运行 GestureClip。" Style="{StaticResource BoardBodyStyle}" Margin="0,16,0,0" />
                                         </StackPanel>

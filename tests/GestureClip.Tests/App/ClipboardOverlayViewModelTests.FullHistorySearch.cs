@@ -22,7 +22,6 @@ public sealed partial class ClipboardOverlayViewModelTests
 
         Assert.Contains(viewModel.Items, item => item.Id == oldMatch.Id);
         Assert.Contains("全部 451 条", viewModel.StatusText);
-        Assert.Contains(400, service.SearchOffsets);
         Assert.True(viewModel.HasMoreItems);
     }
 
@@ -46,7 +45,7 @@ public sealed partial class ClipboardOverlayViewModelTests
     [Fact]
     public async Task Changing_query_cancels_full_history_scan_and_keeps_new_results()
     {
-        var rows = Enumerable.Range(0, 250).Select(index => TextItem($"ordinary {index}")).ToArray();
+        var rows = Enumerable.Range(0, 2500).Select(index => TextItem($"ordinary {index}")).ToArray();
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var canceled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var service = SearchableHistory(rows);
@@ -64,12 +63,12 @@ public sealed partial class ClipboardOverlayViewModelTests
         var originalSearch = viewModel.SearchAsync();
         await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-        viewModel.SearchText = "ordinary 249";
+        viewModel.SearchText = "ordinary 2499";
         await viewModel.SearchAsync();
         await originalSearch;
         await canceled.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-        Assert.Equal(rows[249].Id, Assert.Single(viewModel.Items).Id);
+        Assert.Equal(rows[2499].Id, Assert.Single(viewModel.Items).Id);
         Assert.False(viewModel.HasSearchError);
         Assert.DoesNotContain("正在搜索", viewModel.StatusText);
     }
@@ -77,7 +76,7 @@ public sealed partial class ClipboardOverlayViewModelTests
     [Fact]
     public async Task History_change_during_scan_is_reported_instead_of_claiming_complete_results()
     {
-        var rows = Enumerable.Range(0, 250).Select(index => TextItem($"ordinary {index}")).ToArray();
+        var rows = Enumerable.Range(0, 2500).Select(index => TextItem($"ordinary {index}")).ToArray();
         var service = SearchableHistory(rows);
         service.SearchHandler = (_, limit, offset, _) =>
         {
