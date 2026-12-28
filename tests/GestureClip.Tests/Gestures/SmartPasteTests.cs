@@ -26,24 +26,22 @@ public sealed class SmartPasteTests
     }
 
     [Theory]
-    [InlineData("WeChat.exe", "聊天", SmartPasteStrategy.PlainTextPaste)]
-    [InlineData("Feishu.exe", "聊天", SmartPasteStrategy.PlainTextPaste)]
-    [InlineData("Teams.exe", "聊天", SmartPasteStrategy.PlainTextPaste)]
-    [InlineData("chrome.exe", "网页", SmartPasteStrategy.CleanTextPaste)]
-    [InlineData("msedge.exe", "网页", SmartPasteStrategy.CleanTextPaste)]
-    [InlineData("unknown.exe", "ChatGPT", SmartPasteStrategy.CleanTextPaste)]
-    [InlineData("WINWORD.EXE", "文档", SmartPasteStrategy.NormalPaste)]
-    [InlineData("EXCEL.EXE", "表格", SmartPasteStrategy.NormalPaste)]
-    [InlineData("POWERPNT.EXE", "演示", SmartPasteStrategy.NormalPaste)]
-    [InlineData("Code.exe", "Program.cs", SmartPasteStrategy.PlainTextPaste)]
-    [InlineData("devenv.exe", "Solution", SmartPasteStrategy.PlainTextPaste)]
-    [InlineData("idea64.exe", "Project", SmartPasteStrategy.PlainTextPaste)]
-    [InlineData("unknown.exe", "普通窗口", SmartPasteStrategy.NormalPaste)]
-    [InlineData("wechat.EXE", "大小写", SmartPasteStrategy.PlainTextPaste)]
-    public void SmartPaste_policy_selects_strategy_by_foreground_app(
-        string processName,
-        string title,
-        SmartPasteStrategy expected)
+    [InlineData("WeChat.exe", "聊天")]
+    [InlineData("Feishu.exe", "聊天")]
+    [InlineData("Teams.exe", "聊天")]
+    [InlineData("chrome.exe", "网页")]
+    [InlineData("msedge.exe", "网页")]
+    [InlineData("unknown.exe", "ChatGPT")]
+    [InlineData("WINWORD.EXE", "文档")]
+    [InlineData("EXCEL.EXE", "表格")]
+    [InlineData("POWERPNT.EXE", "演示")]
+    [InlineData("Code.exe", "Program.cs")]
+    [InlineData("devenv.exe", "Solution")]
+    [InlineData("idea64.exe", "Project")]
+    [InlineData("unknown.exe", "普通窗口")]
+    [InlineData("wechat.EXE", "大小写")]
+    [InlineData("", "空进程名")]
+    public void SmartPaste_policy_defaults_to_normal_paste_without_explicit_rule(string processName, string title)
     {
         var strategy = SmartPastePolicy.Select(new ForegroundAppInfo(processName, title));
 
@@ -54,12 +52,12 @@ public sealed class SmartPasteTests
     [InlineData("WeChat.exe")]
     [InlineData("Feishu.exe")]
     [InlineData("Teams.exe")]
-    public async Task SmartPaste_chat_apps_write_plain_text_suppress_capture_and_send_paste(string processName)
+    public async Task SmartPaste_chat_apps_keep_original_clipboard_without_explicit_rule_and_send_paste(string processName)
     {
         var clipboard = new FakeClipboardService();
         var keyboard = new FakeKeyboardInputSender();
         var writer = new FakeClipboardWriter();
-        // HTML clipboard forces a real rewrite; pure plain text is left unchanged (skip OpenClipboard).
+        // Default policy is NormalPaste: never rewrite the clipboard unless an explicit app rule exists.
         var executor = CreateExecutor(
             keyboard,
             clipboard,
@@ -69,7 +67,7 @@ public sealed class SmartPasteTests
 
         await executor.ExecuteAsync(BuiltInGestureAction.SmartPaste, CancellationToken.None);
 
-        // Rewrite is best-effort; injection always uses the same Ctrl+V path as smart-paste-off.
+        // Injection always uses the same Ctrl+V path as smart-paste-off.
         Assert.False(clipboard.SuppressCalled);
         Assert.Null(writer.Text);
         Assert.False(writer.PasteHotkeySent);
@@ -131,7 +129,7 @@ public sealed class SmartPasteTests
     [InlineData("chrome.exe", "ChatGPT - Google Chrome")]
     [InlineData("msedge.exe", "Docs - Microsoft Edge")]
     [InlineData("unknown.exe", "ChatGPT")]
-    public async Task SmartPaste_browser_or_chatgpt_writes_clean_text_not_html(string processName, string title)
+    public async Task SmartPaste_browser_or_chatgpt_keep_original_clipboard_without_explicit_rule(string processName, string title)
     {
         var clipboard = new FakeClipboardService();
         var keyboard = new FakeKeyboardInputSender();
@@ -209,12 +207,11 @@ public sealed class SmartPasteTests
     [InlineData("Code.exe")]
     [InlineData("devenv.exe")]
     [InlineData("idea64.exe")]
-    public async Task SmartPaste_code_editors_write_text_without_removing_newlines_or_indentation(string processName)
+    public async Task SmartPaste_code_editors_keep_original_clipboard_without_explicit_rule(string processName)
     {
         var clipboard = new FakeClipboardService();
         var keyboard = new FakeKeyboardInputSender();
         var writer = new FakeClipboardWriter();
-        // HTML-ish clipboard that becomes plain for code editors (rewrite must change content).
         var code = "public void M()\r\n{\r\n    Console.WriteLine(\"x\");\r\n}";
         var executor = CreateExecutor(
             keyboard,
@@ -225,7 +222,6 @@ public sealed class SmartPasteTests
 
         await executor.ExecuteAsync(BuiltInGestureAction.SmartPaste, CancellationToken.None);
 
-        // PlainText transform leaves pure code unchanged → skip rewrite (no OpenClipboard).
         Assert.Null(writer.Text);
         Assert.False(clipboard.SuppressCalled);
         Assert.False(writer.PasteHotkeySent);
@@ -253,6 +249,37 @@ public sealed class SmartPasteTests
     }
 
 
+    [Theory]
+    [InlineData("WeChat.exe", "PlainTextPaste", "<b>hello</b> <i>world</i>", "hello world")]
+    [InlineData("chrome.exe", "CleanTextPaste", "  标题  \r\n\r\n\r\n正文  ", "  标题\r\n\r\n正文")]
+    [InlineData("WINWORD.EXE", "NormalPaste", "<b>hello</b><br>world", null)]
+    public async Task SmartPaste_explicit_app_rule_rewrites_clipboard_before_paste(
+        string processName,
+        string strategy,
+        string clipboardText,
+        string? expectedRewrite)
+    {
+        var clipboard = new FakeClipboardService();
+        var keyboard = new FakeKeyboardInputSender();
+        var writer = new FakeClipboardWriter();
+        var rules = new FakeAppSmartPasteRuleService();
+        rules.SetStrategy(processName, strategy);
+        var executor = CreateExecutor(
+            keyboard,
+            clipboard,
+            new FakeClipboardTextReader { Text = clipboardText },
+            writer,
+            new FakeForegroundAppService(processName, "窗口"),
+            appSmartPasteRuleService: rules);
+
+        await executor.ExecuteAsync(BuiltInGestureAction.SmartPaste, CancellationToken.None);
+
+        Assert.Equal(expectedRewrite, writer.Text);
+        Assert.Equal(expectedRewrite is not null, clipboard.SuppressCalled);
+        Assert.False(writer.PasteHotkeySent);
+        Assert.Equal(["Ctrl+V"], keyboard.Sent);
+    }
+
     [Fact]
     public async Task SmartPaste_forwards_target_window_to_paste_injector()
     {
@@ -278,7 +305,8 @@ public sealed class SmartPasteTests
         FakeClipboardTextReader clipboardTextReader,
         FakeClipboardWriter clipboardWriter,
         FakeForegroundAppService foreground,
-        FakeSettingsService? settings = null)
+        FakeSettingsService? settings = null,
+        IAppSmartPasteRuleService? appSmartPasteRuleService = null)
     {
         return new GestureBuiltInActionExecutor(
             new FakeClipboardOverlayService(),
@@ -295,23 +323,34 @@ public sealed class SmartPasteTests
             new FakeAssistantActionExecutor(),
             new FakeQuickActionCenterService(),
             new FakePlainTextPasteService(),
-            new FakeAppSmartPasteRuleService(),
+            appSmartPasteRuleService ?? new FakeAppSmartPasteRuleService(),
             NullLogger<GestureBuiltInActionExecutor>.Instance);
     }
 
 
     private sealed class FakeAppSmartPasteRuleService : IAppSmartPasteRuleService
     {
+        private readonly Dictionary<string, string> _strategies = new(StringComparer.OrdinalIgnoreCase);
+
+        public void SetStrategy(string processName, string strategy) => _strategies[processName] = strategy;
+
         public Task<IReadOnlyList<AppSmartPasteRule>> GetAllAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<AppSmartPasteRule>>([]);
 
-        public Task SetAsync(string processName, string strategy, string? note = null, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
+        public Task SetAsync(string processName, string strategy, string? note = null, CancellationToken cancellationToken = default)
+        {
+            _strategies[processName] = strategy;
+            return Task.CompletedTask;
+        }
 
-        public Task DeleteAsync(string processName, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
+        public Task DeleteAsync(string processName, CancellationToken cancellationToken = default)
+        {
+            _strategies.Remove(processName);
+            return Task.CompletedTask;
+        }
 
-        public string? TryGetStrategy(string? processName) => null;
+        public string? TryGetStrategy(string? processName) =>
+            processName is not null && _strategies.TryGetValue(processName, out var strategy) ? strategy : null;
 
         public Task RefreshAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
