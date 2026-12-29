@@ -81,7 +81,7 @@ public static class ClipboardImageFactory
                 BitmapCacheOption.OnLoad);
             var originalWidth = Math.Max(1, decoder.Frames[0].PixelWidth);
             var scale = Math.Sqrt((double)maxBytes / bytes.Length) * 0.9;
-            var targetWidth = Math.Clamp((int)Math.Floor(originalWidth * scale), 64, originalWidth);
+            var targetWidth = Math.Clamp((int)Math.Floor(originalWidth * scale), 1, originalWidth);
 
             for (var attempt = 0; attempt < 8; attempt++)
             {
@@ -104,12 +104,12 @@ public static class ClipboardImageFactory
                     return Convert.ToBase64String(output.ToArray());
                 }
 
-                if (targetWidth <= 64)
+                if (targetWidth <= 1)
                 {
                     break;
                 }
 
-                targetWidth = Math.Max(64, (int)Math.Floor(targetWidth * 0.78));
+                targetWidth = Math.Max(1, (int)Math.Floor(targetWidth * 0.78));
             }
         }
         catch

@@ -69,14 +69,29 @@ public partial class App : System.Windows.Application
                 .InformationalVersion ?? "unknown";
             logger.LogInformation("GestureClip v{AppVersion} starting.", appVersion);
 
-            var initializer = _serviceProvider.GetRequiredService<DatabaseInitializer>();
-            await initializer.InitializeAsync(CancellationToken.None);
-
-            var connectionFactory = _serviceProvider.GetRequiredService<ISqliteConnectionFactory>();
-            await using (var connection = await connectionFactory.OpenConnectionAsync(CancellationToken.None))
+            try
             {
-                var seeder = _serviceProvider.GetRequiredService<DefaultDataSeeder>();
-                await seeder.SeedAsync(connection, CancellationToken.None);
+                var initializer = _serviceProvider.GetRequiredService<DatabaseInitializer>();
+                await initializer.InitializeAsync(CancellationToken.None);
+
+                var connectionFactory = _serviceProvider.GetRequiredService<ISqliteConnectionFactory>();
+                await using (var connection = await connectionFactory.OpenConnectionAsync(CancellationToken.None))
+                {
+                    var seeder = _serviceProvider.GetRequiredService<DefaultDataSeeder>();
+                    await seeder.SeedAsync(connection, CancellationToken.None);
+                }
+            }
+            catch (Exception databaseEx)
+            {
+                logger.LogCritical(databaseEx, "GestureClip failed during database initialization.");
+                System.Windows.MessageBox.Show(
+                    DatabaseErrorDescriber.Describe(databaseEx, paths.DatabasePath, "启动时数据库初始化/迁移") +
+                    $"\n\n请先备份数据目录后重试；日志目录：{paths.LogDirectory}",
+                    "GestureClip",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+                System.Windows.Application.Current.Shutdown();
+                return;
             }
 
             var blacklistAt = UiTrace.Restart();

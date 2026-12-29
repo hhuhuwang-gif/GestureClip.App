@@ -103,6 +103,7 @@ public sealed partial class PasteQueueServiceTests
         public event EventHandler? QuickActionHotkeyPressed;
         public event EventHandler? PastePlainTextHotkeyPressed;
         public event EventHandler? PasteQueueHotkeyPressed;
+        public event EventHandler? RegionScreenshotHotkeyPressed;
 
         public bool RegisterOpenClipboardHotkey(HotkeyDefinition hotkey) => true;
         public void UnregisterOpenClipboardHotkey() { }
@@ -122,6 +123,9 @@ public sealed partial class PasteQueueServiceTests
             UnregisterCount++;
         }
 
+        public bool RegisterRegionScreenshotHotkey(HotkeyDefinition hotkey) => true;
+        public void UnregisterRegionScreenshotHotkey() { }
+
         public int GetLastError() => 0;
 
         public void RaisePasteQueue() => PasteQueueHotkeyPressed?.Invoke(this, EventArgs.Empty);
@@ -132,6 +136,7 @@ public sealed partial class PasteQueueServiceTests
             HotkeyPressed?.Invoke(this, EventArgs.Empty);
             QuickActionHotkeyPressed?.Invoke(this, EventArgs.Empty);
             PastePlainTextHotkeyPressed?.Invoke(this, EventArgs.Empty);
+            RegionScreenshotHotkeyPressed?.Invoke(this, EventArgs.Empty);
         }
     }
 

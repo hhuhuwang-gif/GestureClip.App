@@ -9,6 +9,7 @@ using GestureClip.Infrastructure.Startup;
 using GestureClip.Infrastructure.SystemIntegration;
 using GestureClip.Infrastructure.SystemInfo;
 using GestureClip.Infrastructure.Privacy;
+using GestureClip.Infrastructure.Screenshots;
 using GestureClip.Infrastructure.Updates;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net.Http;
@@ -55,6 +56,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IUpdateInstallerService, GitHubReleaseUpdateInstallerService>();
         services.AddSingleton<ISensitiveCaptureGate, SensitiveCaptureGate>();
         services.AddSingleton<IImageOcrService, WindowsImageOcrService>();
+        services.AddSingleton<IScreenCaptureSource, WindowsScreenCaptureSource>();
 
         return services;
     }

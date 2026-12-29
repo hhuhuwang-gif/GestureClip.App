@@ -8,6 +8,8 @@ public sealed record HotkeyDefinition(uint Modifiers, uint VirtualKey, string Di
     public const string FallbackOpenQuickActionCenter = "Ctrl + Alt + Q";
     public const string DefaultPastePlainText = "Ctrl + Shift + V";
     public const string FallbackPastePlainText = "Ctrl + Alt + Shift + V";
+    public const string DefaultRegionScreenshot = "Ctrl + Shift + PrintScreen";
+    public const string FallbackRegionScreenshot = "Ctrl + Alt + PrintScreen";
 
     public static HotkeyDefinition ParseOrDefault(string? text)
     {
@@ -168,6 +170,10 @@ public sealed record HotkeyDefinition(uint Modifiers, uint VirtualKey, string Di
             ["Ins"] = "Insert",
             ["PgUp"] = "PageUp",
             ["PgDn"] = "PageDown",
+            ["PrtSc"] = "PrintScreen",
+            ["PrtScn"] = "PrintScreen",
+            ["Print"] = "PrintScreen",
+            ["PrintScreen"] = "PrintScreen",
             ["↑"] = "Up",
             ["↓"] = "Down",
             ["←"] = "Left",
@@ -231,6 +237,7 @@ public sealed record HotkeyDefinition(uint Modifiers, uint VirtualKey, string Di
             ["End"] = (0x23, "End"),
             ["PageUp"] = (0x21, "PageUp"),
             ["PageDown"] = (0x22, "PageDown"),
+            ["PrintScreen"] = (0x2C, "PrintScreen"),
             ["Up"] = (0x26, "Up"),
             ["Down"] = (0x28, "Down"),
             ["Left"] = (0x25, "Left"),
@@ -313,6 +320,7 @@ public sealed record HotkeyDefinition(uint Modifiers, uint VirtualKey, string Di
             0x23 => "End",
             0x21 => "PageUp",
             0x22 => "PageDown",
+            0x2C => "PrintScreen",
             0x26 => "Up",
             0x28 => "Down",
             0x25 => "Left",
@@ -396,5 +404,6 @@ public static class HotkeyModifier
 
 public static class HotkeyVirtualKey
 {
+    public const uint PrintScreen = 0x2C;
     public const uint Oem3 = 0xC0;
 }

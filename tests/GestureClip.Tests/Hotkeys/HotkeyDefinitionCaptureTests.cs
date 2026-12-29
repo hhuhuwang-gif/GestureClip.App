@@ -52,6 +52,21 @@ public sealed class HotkeyDefinitionCaptureTests
     }
 
     [Fact]
+    public void TryParse_accepts_PrintScreen_and_aliases()
+    {
+        Assert.True(HotkeyDefinition.TryParse(HotkeyDefinition.DefaultRegionScreenshot, out var hotkey));
+        Assert.Equal("Ctrl + Shift + PrintScreen", hotkey.DisplayText);
+        Assert.Equal(HotkeyVirtualKey.PrintScreen, hotkey.VirtualKey);
+
+        Assert.True(HotkeyDefinition.TryParse("Ctrl + Alt + PrtSc", out var alias));
+        Assert.Equal("Ctrl + Alt + PrintScreen", alias.DisplayText);
+        Assert.Equal(HotkeyDefinition.FallbackRegionScreenshot, alias.DisplayText);
+
+        Assert.True(HotkeyDefinition.TryFromVirtualKey(hotkey.Modifiers, hotkey.VirtualKey, out var fromVk));
+        Assert.Equal(hotkey.DisplayText, fromVk.DisplayText);
+    }
+
+    [Fact]
     public void TryFromVirtualKey_space_and_arrows()
     {
         Assert.True(HotkeyDefinition.TryFromVirtualKey(HotkeyModifier.Control, 0x20, out var space));

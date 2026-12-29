@@ -88,6 +88,9 @@ public enum BuiltInGestureAction
     InsertSnippet2 = 83,
     InsertSnippet3 = 84,
     MacroToggleRecording = 85,
-    MacroTogglePlayback = 86
+    MacroTogglePlayback = 86,
+    RegionScreenshot = 87,
+    WindowScreenshot = 88,
+    LongScreenshot = 89
 }
 

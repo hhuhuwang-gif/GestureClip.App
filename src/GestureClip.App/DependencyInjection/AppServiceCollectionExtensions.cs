@@ -1,4 +1,5 @@
 using GestureClip.App.Services;
+using GestureClip.App.Services.Screenshot;
 using GestureClip.App.ViewModels;
 using GestureClip.Core.Abstractions;
 using GestureClip.Features.DependencyInjection;
@@ -18,6 +19,8 @@ public static class AppServiceCollectionExtensions
         services.AddGestureClipFeatures();
 
         services.AddSingleton<AppThemeService>();
+        services.AddSingleton<IScreenshotRegionSelector, ScreenshotOverlaySelector>();
+        services.AddSingleton<IScrollScreenshotPrompt, ScrollScreenshotPrompt>();
         services.AddSingleton<GestureClip.Core.Abstractions.IMacroCapture, GestureClip.Infrastructure.Macros.WindowsMacroCapture>();
         services.AddSingleton<GestureClip.Core.Abstractions.IMacroInputSink, GestureClip.Infrastructure.Macros.WindowsMacroInputSink>();
         services.AddSingleton<GestureClip.Infrastructure.Macros.MacroFileStore>();

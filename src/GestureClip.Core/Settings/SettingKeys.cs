@@ -23,6 +23,8 @@ public static class SettingKeys
     public const string HotkeyOpenQuickActionCenterKey = "Hotkey.OpenQuickActionCenter.Key";
     public const string HotkeyPastePlainTextEnabled = "Hotkey.PastePlainText.Enabled";
     public const string HotkeyPastePlainTextKey = "Hotkey.PastePlainText.Key";
+    public const string HotkeyRegionScreenshotEnabled = "Hotkey.RegionScreenshot.Enabled";
+    public const string HotkeyRegionScreenshotKey = "Hotkey.RegionScreenshot.Key";
     public const string AssistantEnabled = "Assistant.Enabled";
     public const string GestureEnabled = "Gesture.Enabled";
     public const string GestureShowOverlay = "Gesture.ShowOverlay";

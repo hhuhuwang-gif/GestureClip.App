@@ -6,6 +6,7 @@ using GestureClip.Features.Gestures;
 using GestureClip.Features.Onboarding;
 using GestureClip.Features.Privacy;
 using GestureClip.Features.Runtime;
+using GestureClip.Features.Screenshots;
 using GestureClip.Features.Startup;
 using GestureClip.Features.WorkerLevel;
 using GestureClip.Features.Workstation;
@@ -28,6 +29,7 @@ public static class FeaturesServiceCollectionExtensions
         services.AddSingleton<IPasteTargetService, PasteTargetService>();
         services.AddSingleton<IClipboardService, ClipboardService>();
         services.AddSingleton<IClipboardBackupService, ClipboardBackupService>();
+        services.AddSingleton<IScreenshotService, ScreenshotCaptureService>();
         services.AddSingleton<GestureClip.Core.Abstractions.IConfigMigrationService, GestureClip.Features.Configuration.ConfigMigrationService>();
         services.AddSingleton<IAppBlacklistService, AppBlacklistService>();
         services.AddSingleton<IAppSmartPasteRuleService, AppSmartPasteRuleService>();

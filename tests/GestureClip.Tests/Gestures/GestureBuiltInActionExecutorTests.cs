@@ -168,6 +168,20 @@ public sealed class GestureBuiltInActionExecutorTests
         Assert.Equal(AssistantOutputKind.Clipboard, assistant.LastRequest?.OutputOverride);
     }
 
+    [Theory]
+    [InlineData(BuiltInGestureAction.RegionScreenshot, "region")]
+    [InlineData(BuiltInGestureAction.WindowScreenshot, "window")]
+    [InlineData(BuiltInGestureAction.LongScreenshot, "long")]
+    public async Task ExecuteAsync_routes_screenshot_actions(BuiltInGestureAction action, string expected)
+    {
+        var screenshot = new FakeScreenshotService();
+        var executor = CreateExecutor(new FakeKeyboardInputSender(), screenshot: screenshot);
+
+        await executor.ExecuteAsync(action, CancellationToken.None);
+
+        Assert.Equal(expected, screenshot.LastAction);
+    }
+
     [Fact]
     public async Task Execute_open_quick_action_center_shows_panel()
     {
@@ -188,7 +202,8 @@ public sealed class GestureBuiltInActionExecutorTests
         FakeUrlLauncher? urlLauncher = null,
         FakeWorkstationDashboardService? dashboard = null,
         FakeAssistantActionExecutor? assistant = null,
-        FakeQuickActionCenterService? quickAction = null)
+        FakeQuickActionCenterService? quickAction = null,
+        FakeScreenshotService? screenshot = null)
     {
         return new GestureBuiltInActionExecutor(
             new FakeClipboardOverlayService(),
@@ -205,6 +220,7 @@ public sealed class GestureBuiltInActionExecutorTests
             assistant ?? new FakeAssistantActionExecutor(),
             quickAction ?? new FakeQuickActionCenterService(),
             new FakePlainTextPasteService(),
+            screenshot ?? new FakeScreenshotService(),
             new FakeAppSmartPasteRuleService(),
             NullLogger<GestureBuiltInActionExecutor>.Instance);
     }
@@ -229,6 +245,35 @@ public sealed class GestureBuiltInActionExecutorTests
     private sealed class FakePlainTextPasteService : IPlainTextPasteService
     {
         public Task PastePlainTextAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    private sealed class FakeScreenshotService : IScreenshotService
+    {
+        public string? LastAction { get; private set; }
+
+        public Task<bool> CaptureRegionAsync(CancellationToken cancellationToken = default)
+        {
+            LastAction = "region";
+            return Task.FromResult(true);
+        }
+
+        public Task<bool> CaptureWindowAtCursorAsync(CancellationToken cancellationToken = default)
+        {
+            LastAction = "window";
+            return Task.FromResult(true);
+        }
+
+        public Task<GestureClip.Core.Screenshot.LongScreenshotResult> CaptureLongAsync(
+            CancellationToken cancellationToken = default)
+        {
+            LastAction = "long";
+            return Task.FromResult(new GestureClip.Core.Screenshot.LongScreenshotResult(
+                GestureClip.Core.Screenshot.LongScreenshotEndReason.Completed,
+                null,
+                0,
+                0,
+                0));
+        }
     }
 
     private sealed class FakeKeyboardInputSender : IKeyboardInputSender

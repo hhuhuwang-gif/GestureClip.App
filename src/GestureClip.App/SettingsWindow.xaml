@@ -181,14 +181,17 @@
                 <Button Style="{StaticResource TrafficLightButtonStyle}"
                         Background="{DynamicResource BrushTrafficClose}"
                         ToolTip="关闭到托盘"
+                        AutomationProperties.Name="关闭到托盘"
                         Click="CloseButton_Click" />
                 <Button Style="{StaticResource TrafficLightButtonStyle}"
                         Background="{DynamicResource BrushTrafficYellow}"
                         ToolTip="放大窗口"
+                        AutomationProperties.Name="放大窗口"
                         Click="MaximizeButton_Click" />
                 <Button Style="{StaticResource TrafficLightButtonStyle}"
                         Background="{DynamicResource BrushTrafficGreen}"
                         ToolTip="缩小窗口"
+                        AutomationProperties.Name="缩小窗口"
                         Click="MinimizeButton_Click" />
             </StackPanel>
             <Grid>
@@ -699,6 +702,7 @@
                                         </StackPanel>
                                         <CheckBox Grid.Column="1" Style="{StaticResource SettingsToggleCheckBoxStyle}" VerticalAlignment="Center"
                                                   ToolTip="启用剪贴板记录"
+                                                  AutomationProperties.Name="启用剪贴板记录"
                                                   IsChecked="{Binding ClipboardCaptureEnabled, Mode=TwoWay}" />
                                     </Grid>
                                 </Border>
@@ -721,6 +725,7 @@
                                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                             <TextBox Style="{StaticResource SettingsHotkeyBoxStyle}"
                                                      Tag="OpenClipboard"
+                                                     AutomationProperties.Name="打开历史快捷键"
                                                      Text="{Binding OpenClipboardHotkeyText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                      IsReadOnly="True"
                                                      Focusable="True"
@@ -731,6 +736,7 @@
                                                      LostKeyboardFocus="HotkeyBox_LostKeyboardFocus" />
                                             <Button Content="录制"
                                                     Tag="OpenClipboard"
+                                                    AutomationProperties.Name="录制打开历史快捷键"
                                                     Style="{StaticResource SettingsSecondaryActionButtonStyle}"
                                                     Width="64"
                                                     Height="36"
@@ -755,6 +761,7 @@
                                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                             <TextBox Style="{StaticResource SettingsHotkeyBoxStyle}"
                                                      Tag="OpenQuickAction"
+                                                     AutomationProperties.Name="快捷动作快捷键"
                                                      Text="{Binding OpenQuickActionHotkeyText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                      IsReadOnly="True"
                                                      Focusable="True"
@@ -765,6 +772,43 @@
                                                      LostKeyboardFocus="HotkeyBox_LostKeyboardFocus" />
                                             <Button Content="录制"
                                                     Tag="OpenQuickAction"
+                                                    AutomationProperties.Name="录制快捷动作快捷键"
+                                                    Style="{StaticResource SettingsSecondaryActionButtonStyle}"
+                                                    Width="64"
+                                                    Height="36"
+                                                    Margin="8,0,0,0"
+                                                    VerticalAlignment="Center"
+                                                    Click="HotkeyRecordButton_Click"
+                                                    ToolTip="点击后开始录制快捷键" />
+                                        </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                    <Border Style="{StaticResource SettingsFormRowStyle}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Margin="0,0,16,0">
+                                                <TextBlock Text="纯文本粘贴" FontSize="14" FontWeight="Medium" />
+                                                <TextBlock Text="默认 Ctrl + Shift + V。点「录制」设置；Esc 取消，Backspace 恢复默认。"
+                                                           Style="{StaticResource MutedTextStyle}" FontSize="12" Margin="0,4,0,0" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBox Style="{StaticResource SettingsHotkeyBoxStyle}"
+                                                     Tag="PastePlainText"
+                                                     AutomationProperties.Name="纯文本粘贴快捷键"
+                                                     Text="{Binding PastePlainTextHotkeyText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                     IsReadOnly="True"
+                                                     Focusable="True"
+                                                     Cursor="Hand"
+                                                     ToolTip="点击此框后按下新快捷键；或点右侧「录制」"
+                                                     PreviewKeyDown="HotkeyBox_PreviewKeyDown"
+                                                     GotKeyboardFocus="HotkeyBox_GotKeyboardFocus"
+                                                     LostKeyboardFocus="HotkeyBox_LostKeyboardFocus" />
+                                            <Button Content="录制"
+                                                    Tag="PastePlainText"
+                                                    AutomationProperties.Name="录制纯文本粘贴快捷键"
                                                     Style="{StaticResource SettingsSecondaryActionButtonStyle}"
                                                     Width="64"
                                                     Height="36"
@@ -782,31 +826,33 @@
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Margin="0,0,16,0">
-                                                <TextBlock Text="纯文本粘贴" FontSize="14" FontWeight="Medium" />
-                                                <TextBlock Text="默认 Ctrl + Shift + V。点「录制」设置；Esc 取消，Backspace 恢复默认。"
-                                                           Style="{StaticResource MutedTextStyle}" FontSize="12" Margin="0,4,0,0" />
+                                                <TextBlock Text="区域截图" FontSize="14" FontWeight="Medium" />
+                                                <TextBlock Text="默认 Ctrl + Shift + PrintScreen；被占用时回退 Ctrl + Alt + PrintScreen。Esc 取消，Backspace 恢复默认。"
+                                                           Style="{StaticResource MutedTextStyle}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <TextBox Style="{StaticResource SettingsHotkeyBoxStyle}"
-                                                     Tag="PastePlainText"
-                                                     Text="{Binding PastePlainTextHotkeyText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                     IsReadOnly="True"
-                                                     Focusable="True"
-                                                     Cursor="Hand"
-                                                     ToolTip="点击此框后按下新快捷键；或点右侧「录制」"
-                                                     PreviewKeyDown="HotkeyBox_PreviewKeyDown"
-                                                     GotKeyboardFocus="HotkeyBox_GotKeyboardFocus"
-                                                     LostKeyboardFocus="HotkeyBox_LostKeyboardFocus" />
-                                            <Button Content="录制"
-                                                    Tag="PastePlainText"
-                                                    Style="{StaticResource SettingsSecondaryActionButtonStyle}"
-                                                    Width="64"
-                                                    Height="36"
-                                                    Margin="8,0,0,0"
-                                                    VerticalAlignment="Center"
-                                                    Click="HotkeyRecordButton_Click"
-                                                    ToolTip="点击后开始录制快捷键" />
-                                        </StackPanel>
+                                                <TextBox Style="{StaticResource SettingsHotkeyBoxStyle}"
+                                                         Tag="RegionScreenshot"
+                                                         AutomationProperties.Name="区域截图快捷键"
+                                                         Text="{Binding RegionScreenshotHotkeyText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                         IsReadOnly="True"
+                                                         Focusable="True"
+                                                         Cursor="Hand"
+                                                         ToolTip="点击此框后按下新快捷键；或点右侧「录制」"
+                                                         PreviewKeyDown="HotkeyBox_PreviewKeyDown"
+                                                         GotKeyboardFocus="HotkeyBox_GotKeyboardFocus"
+                                                         LostKeyboardFocus="HotkeyBox_LostKeyboardFocus" />
+                                                <Button Content="录制"
+                                                        Tag="RegionScreenshot"
+                                                        AutomationProperties.Name="录制区域截图快捷键"
+                                                        Style="{StaticResource SettingsSecondaryActionButtonStyle}"
+                                                        Width="64"
+                                                        Height="36"
+                                                        Margin="8,0,0,0"
+                                                        VerticalAlignment="Center"
+                                                        Click="HotkeyRecordButton_Click"
+                                                        ToolTip="点击后开始录制快捷键" />
+                                            </StackPanel>
                                         </Grid>
                                     </Border>
                                 </StackPanel>
@@ -816,6 +862,31 @@
                                        FontSize="12"
                                        Margin="4,10,0,0"
                                        TextWrapping="Wrap" />
+
+                            <TextBlock x:Name="SectionScreenshots" Text="截图" Style="{StaticResource SettingsGroupTitleStyle}" Margin="4,28,0,10" />
+                            <Border Style="{StaticResource SettingsListContainerStyle}">
+                                <StackPanel>
+                                    <Border Style="{StaticResource SettingsFormRowStyle}" BorderThickness="0">
+                                        <StackPanel>
+                                            <TextBlock Text="区域 / 窗口 / 滚动长截图" FontSize="14" FontWeight="Medium" />
+                                            <TextBlock Text="结果会复制到剪贴板并进入历史。区域截图在覆盖层拖拽框选，单击捕获鼠标所在窗口，Esc 或右键取消；滚动长截图自动向下滚动并拼接，失败时按提示切入手动「继续 / 完成 / 取消」。"
+                                                       Style="{StaticResource MutedTextStyle}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                            <TextBlock Text="限制：滚动长截图尽力而为，硬件加速窗口、DRM 内容、无限滚动或动态内容可能失败；最大高度 16000 px、最多 30 帧，可改用手动分段或系统截图工具。"
+                                                       Style="{StaticResource MutedTextStyle}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                            <WrapPanel Margin="0,12,0,0">
+                                                <Button Content="区域截图" Style="{StaticResource SettingsSecondaryActionButtonStyle}" Click="ScreenshotRegionButton_Click" />
+                                                <Button Content="窗口截图" Style="{StaticResource SettingsSecondaryActionButtonStyle}" Click="ScreenshotWindowButton_Click" />
+                                                <Button Content="滚动长截图" Style="{StaticResource SettingsSecondaryActionButtonStyle}" Click="ScreenshotLongButton_Click" />
+                                            </WrapPanel>
+                                            <TextBlock Text="{Binding ScreenshotStatusText}"
+                                                       Style="{StaticResource MutedTextStyle}"
+                                                       FontSize="12"
+                                                       Margin="0,4,0,0"
+                                                       TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
 
 
                             <TextBlock x:Name="SectionClipboardCleanup" Text="历史数据与清理（含定时保留天数）" Style="{StaticResource SettingsGroupTitleStyle}" Margin="4,28,0,10" />
@@ -1829,10 +1900,10 @@
                                                         <TextBlock Text="{Binding RecordGestureStatusText}" Style="{StaticResource MutedTextStyle}" Margin="0,4,0,0" />
                                                     </StackPanel>
                                                     <WrapPanel VerticalAlignment="Center">
-                                                        <Button Content="↑" Style="{StaticResource SettingsGestureDirectionButtonStyle}" Command="{Binding AppendGestureDirectionCommand}" CommandParameter="U" />
-                                                        <Button Content="↓" Style="{StaticResource SettingsGestureDirectionButtonStyle}" Command="{Binding AppendGestureDirectionCommand}" CommandParameter="D" />
-                                                        <Button Content="←" Style="{StaticResource SettingsGestureDirectionButtonStyle}" Command="{Binding AppendGestureDirectionCommand}" CommandParameter="L" />
-                                                        <Button Content="→" Style="{StaticResource SettingsGestureDirectionButtonStyle}" Command="{Binding AppendGestureDirectionCommand}" CommandParameter="R" />
+                                                        <Button Content="↑" Style="{StaticResource SettingsGestureDirectionButtonStyle}" AutomationProperties.Name="添加向上方向" Command="{Binding AppendGestureDirectionCommand}" CommandParameter="U" />
+                                                        <Button Content="↓" Style="{StaticResource SettingsGestureDirectionButtonStyle}" AutomationProperties.Name="添加向下方向" Command="{Binding AppendGestureDirectionCommand}" CommandParameter="D" />
+                                                        <Button Content="←" Style="{StaticResource SettingsGestureDirectionButtonStyle}" AutomationProperties.Name="添加向左方向" Command="{Binding AppendGestureDirectionCommand}" CommandParameter="L" />
+                                                        <Button Content="→" Style="{StaticResource SettingsGestureDirectionButtonStyle}" AutomationProperties.Name="添加向右方向" Command="{Binding AppendGestureDirectionCommand}" CommandParameter="R" />
                                                         <Button Content="退一格" Style="{StaticResource SettingsSecondaryActionButtonStyle}" Width="96" Command="{Binding RemoveLastGestureDirectionCommand}" />
                                                         <Button Content="清空" Style="{StaticResource SettingsSecondaryActionButtonStyle}" Width="96" Command="{Binding ClearNewGesturePatternCommand}" />
                                                     </WrapPanel>
@@ -1967,9 +2038,11 @@
                                                      VerticalContentAlignment="Center"
                                                      HorizontalAlignment="Stretch"
                                                      Margin="0,0,12,0"
+                                                     AutomationProperties.Name="要添加的进程名"
                                                      ToolTip="例如 notepad.exe" />
                                             <Button Grid.Column="1"
                                                     Content="添加"
+                                                    AutomationProperties.Name="添加屏蔽进程"
                                                     Style="{StaticResource SettingsPrimaryActionButtonStyle}"
                                                     Width="96"
                                                     Height="36"
@@ -2008,21 +2081,25 @@
                                                          MinHeight="36"
                                                          VerticalContentAlignment="Center"
                                                          Margin="0,0,10,0"
+                                                         AutomationProperties.Name="智能粘贴规则进程名"
                                                          ToolTip="例如 WeChat.exe / Code.exe" />
                                                 <ComboBox Grid.Column="1"
                                                           ItemsSource="{Binding SmartPasteStrategyOptions}"
                                                           SelectedItem="{Binding NewSmartPasteStrategy, Mode=TwoWay}"
                                                           Height="36"
                                                           Margin="0,0,10,0"
-                                                          VerticalContentAlignment="Center" />
+                                                          VerticalContentAlignment="Center"
+                                                          AutomationProperties.Name="智能粘贴策略" />
                                                 <StackPanel Grid.Column="2" Orientation="Horizontal">
                                                     <Button Content="添加规则"
+                                                            AutomationProperties.Name="添加智能粘贴规则"
                                                             Style="{StaticResource SettingsPrimaryActionButtonStyle}"
                                                             Width="100"
                                                             Height="36"
                                                             Margin="0,0,8,0"
                                                             Command="{Binding AddSmartPasteRuleCommand}" />
                                                     <Button Content="用前台窗口"
+                                                            AutomationProperties.Name="用前台窗口添加智能粘贴规则"
                                                             Style="{StaticResource SettingsSecondaryActionButtonStyle}"
                                                             Width="108"
                                                             Height="36"
@@ -2058,9 +2135,11 @@
                                                                   SelectedItem="{Binding Strategy, Mode=TwoWay}"
                                                                   Height="32"
                                                                   Margin="0,0,10,0"
-                                                                  VerticalContentAlignment="Center" />
+                                                                  VerticalContentAlignment="Center"
+                                                                  AutomationProperties.Name="{Binding ProcessName, StringFormat='智能粘贴策略：{0}'}" />
                                                         <Button Grid.Column="2"
                                                                 Content="删除"
+                                                                AutomationProperties.Name="{Binding ProcessName, StringFormat='删除智能粘贴规则：{0}'}"
                                                                 Style="{StaticResource SettingsDangerTextButtonStyle}"
                                                                 Command="{Binding DeleteCommand}" />
                                                     </Grid>
@@ -2068,6 +2147,18 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
+                                    <TextBlock Text="还没有智能粘贴规则；默认保留原格式，只有添加规则后才按策略转换。" Margin="20,12" TextWrapping="Wrap">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource MutedTextStyle}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding AppSmartPasteRules.Count}" Value="0">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                 </StackPanel>
                             </Border>
 
@@ -2088,6 +2179,7 @@
                                             <CheckBox Grid.Column="1"
                                                       Style="{StaticResource SettingsToggleCheckBoxStyle}"
                                                       ToolTip="按前台应用自动切换"
+                                                      AutomationProperties.Name="按前台应用自动切换工作区"
                                                       IsChecked="{Binding ClipboardForegroundWorkspaceEnabled, Mode=TwoWay}" />
                                         </Grid>
                                     </Border>
@@ -2107,27 +2199,32 @@
                                                          MinHeight="36"
                                                          VerticalContentAlignment="Center"
                                                          Margin="0,0,8,0"
+                                                         AutomationProperties.Name="工作区规则进程名"
                                                          ToolTip="例如 Code.exe" />
                                                 <ComboBox Grid.Column="1"
                                                           ItemsSource="{Binding WorkspaceFilterOptions}"
                                                           SelectedItem="{Binding NewWorkspaceFilter, Mode=TwoWay}"
                                                           Height="36"
                                                           Margin="0,0,8,0"
-                                                          VerticalContentAlignment="Center" />
+                                                          VerticalContentAlignment="Center"
+                                                          AutomationProperties.Name="工作区筛选类型" />
                                                 <TextBox Grid.Column="2"
                                                          Text="{Binding NewWorkspaceKeyword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                          MinHeight="36"
                                                          VerticalContentAlignment="Center"
                                                          Margin="0,0,8,0"
+                                                         AutomationProperties.Name="工作区搜索关键词"
                                                          ToolTip="搜索关键词（可留空）" />
                                                 <StackPanel Grid.Column="3" Orientation="Horizontal">
                                                     <Button Content="添加"
+                                                            AutomationProperties.Name="添加工作区规则"
                                                             Style="{StaticResource SettingsPrimaryActionButtonStyle}"
                                                             Width="72"
                                                             Height="36"
                                                             Margin="0,0,8,0"
                                                             Command="{Binding AddWorkspaceRuleCommand}" />
                                                     <Button Content="用前台窗口"
+                                                            AutomationProperties.Name="用前台窗口添加工作区规则"
                                                             Style="{StaticResource SettingsSecondaryActionButtonStyle}"
                                                             Width="108"
                                                             Height="36"
@@ -2163,15 +2260,18 @@
                                                                   SelectedItem="{Binding Filter, Mode=TwoWay}"
                                                                   Height="32"
                                                                   Margin="0,0,8,0"
-                                                                  VerticalContentAlignment="Center" />
+                                                                  VerticalContentAlignment="Center"
+                                                                  AutomationProperties.Name="{Binding ProcessName, StringFormat='工作区筛选类型：{0}'}" />
                                                         <TextBox Grid.Column="2"
                                                                  Text="{Binding Keyword, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                                                                  Height="32"
                                                                  VerticalContentAlignment="Center"
                                                                  Margin="0,0,8,0"
+                                                                 AutomationProperties.Name="{Binding ProcessName, StringFormat='工作区搜索关键词：{0}'}"
                                                                  ToolTip="打开浮层时预填的搜索关键词" />
                                                         <Button Grid.Column="3"
                                                                 Content="删除"
+                                                                AutomationProperties.Name="{Binding ProcessName, StringFormat='删除工作区规则：{0}'}"
                                                                 Style="{StaticResource SettingsDangerTextButtonStyle}"
                                                                 Command="{Binding DeleteCommand}" />
                                                     </Grid>
@@ -2179,11 +2279,24 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
+                                    <TextBlock Text="还没有前台工作区规则；打开剪贴板浮层时保持默认视图。" Margin="20,12" TextWrapping="Wrap">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource MutedTextStyle}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding AppWorkspaceRules.Count}" Value="0">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                 </StackPanel>
                             </Border>
 
                             <TextBlock x:Name="SectionPrivacyList" Text="屏蔽名单" Style="{StaticResource SettingsGroupTitleStyle}" Margin="2,28,0,12" />
                             <Border Style="{StaticResource SettingsListContainerStyle}" HorizontalAlignment="Stretch">
+                                <StackPanel>
                                 <ItemsControl ItemsSource="{Binding AppBlacklistItems}"
                                               HorizontalContentAlignment="Stretch">
                                     <ItemsControl.ItemContainerStyle>
@@ -2213,16 +2326,19 @@
                                                                Margin="0,0,16,0" />
                                                     <CheckBox Grid.Column="1"
                                                               Content="不记剪贴板"
+                                                              AutomationProperties.Name="{Binding ProcessName, StringFormat='不记剪贴板：{0}'}"
                                                               Margin="0,0,20,0"
                                                               VerticalAlignment="Center"
                                                               IsChecked="{Binding BlockClipboard, Mode=TwoWay}" />
                                                     <CheckBox Grid.Column="2"
                                                               Content="禁用手势"
+                                                              AutomationProperties.Name="{Binding ProcessName, StringFormat='禁用手势：{0}'}"
                                                               Margin="0,0,20,0"
                                                               VerticalAlignment="Center"
                                                               IsChecked="{Binding BlockGesture, Mode=TwoWay}" />
                                                     <Button Grid.Column="3"
                                                             Content="删除"
+                                                            AutomationProperties.Name="{Binding ProcessName, StringFormat='删除屏蔽规则：{0}'}"
                                                             Style="{StaticResource SettingsDangerTextButtonStyle}"
                                                             MinWidth="72"
                                                             Height="32"
@@ -2234,9 +2350,22 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                    <TextBlock Text="还没有屏蔽规则；密码管理器与远程桌面默认已预置。" Margin="20,12" TextWrapping="Wrap">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource MutedTextStyle}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding AppBlacklistItems.Count}" Value="0">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
                             </Border>
 
-                            <TextBlock Text="敏感内容保护" Style="{StaticResource SettingsGroupTitleStyle}" Margin="2,28,0,12" />
+                            <TextBlock x:Name="SectionSensitiveProtection" Text="敏感内容保护" Style="{StaticResource SettingsGroupTitleStyle}" Margin="2,28,0,12" />
                             <Border Style="{StaticResource SettingsListContainerStyle}" HorizontalAlignment="Stretch">
                                 <StackPanel>
                                     <Border Style="{StaticResource SettingsFormRowStyle}">
@@ -2256,6 +2385,7 @@
                                                       ItemsSource="{Binding SensitiveAutoClearOptions}"
                                                       SelectedItem="{Binding SelectedSensitiveAutoClearOption, Mode=TwoWay}"
                                                       DisplayMemberPath="Label"
+                                                      AutomationProperties.Name="敏感记录自动清除保留时长"
                                                       ToolTip="敏感记录保留时长" />
                                         </Grid>
                                     </Border>
@@ -2272,6 +2402,7 @@
                                             </StackPanel>
                                             <CheckBox Grid.Column="1" Style="{StaticResource SettingsToggleCheckBoxStyle}" VerticalAlignment="Center"
                                                       ToolTip="识别敏感内容并跳过捕获"
+                                                      AutomationProperties.Name="识别敏感内容并跳过捕获"
                                                       IsChecked="{Binding PrivacySuppressSensitive, Mode=TwoWay}" />
                                         </Grid>
                                     </Border>
@@ -2288,6 +2419,7 @@
                                             </StackPanel>
                                             <CheckBox Grid.Column="1" Style="{StaticResource SettingsToggleCheckBoxStyle}" VerticalAlignment="Center"
                                                       ToolTip="密码输入窗口暂停捕获"
+                                                      AutomationProperties.Name="密码输入窗口暂停捕获"
                                                       IsChecked="{Binding PrivacySuppressPasswordFields, Mode=TwoWay}" />
                                         </Grid>
                                     </Border>
@@ -2591,6 +2723,7 @@
                                             <CheckBox Grid.Column="1"
                                                       Style="{StaticResource SettingsToggleCheckBoxStyle}"
                                                       ToolTip="开机自动启动"
+                                                      AutomationProperties.Name="开机自动启动 GestureClip"
                                                       IsChecked="{Binding StartWithWindows, Mode=TwoWay}" />
                                         </Grid>
                                     </Border>
@@ -2918,7 +3051,7 @@
                                                Style="{StaticResource MutedTextStyle}"
                                                TextWrapping="Wrap"
                                                Margin="0,8,0,0" />
-                                    <TextBox Text="{Binding DiagnosticsText, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="220" Margin="0,10,0,0" />
+                                    <TextBox Text="{Binding DiagnosticsText, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="220" Margin="0,10,0,0" AutomationProperties.Name="诊断信息内容" />
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -2976,6 +3109,7 @@
                                         </StackPanel>
                                         <CheckBox Grid.Column="1"
                                                   VerticalAlignment="Center"
+                                                  AutomationProperties.Name="启动后在后台预下载更新"
                                                   IsChecked="{Binding UpdateAutoPreloadEnabled, Mode=TwoWay}" />
                                     </Grid>
                                     <Grid>
@@ -2990,6 +3124,7 @@
                                         </StackPanel>
                                         <CheckBox Grid.Column="1"
                                                   VerticalAlignment="Center"
+                                                  AutomationProperties.Name="退出时自动安装已准备的更新"
                                                   IsChecked="{Binding UpdateInstallOnExitEnabled, Mode=TwoWay}" />
                                     </Grid>
                                 </StackPanel>
@@ -3012,7 +3147,8 @@
                                             <TextBlock Text="发布包附带的本地 CHANGELOG。" Style="{StaticResource BoardBodyStyle}" Margin="0,0,0,16" />
                                             <TextBox Text="{Binding ChangelogText, Mode=OneWay}" IsReadOnly="True"
                                                      TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
-                                                     MinHeight="240" MaxHeight="400" Padding="16" />
+                                                     MinHeight="240" MaxHeight="400" Padding="16"
+                                                     AutomationProperties.Name="更新日志内容" />
                                         </StackPanel>
                                     </DataTemplate>
                                 </Expander.ContentTemplate>

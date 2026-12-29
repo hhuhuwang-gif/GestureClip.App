@@ -51,6 +51,21 @@ public sealed class ClipboardImageFactoryTests
     }
 
     [Fact]
+    public void TryFitPngBase64_downscales_narrow_tall_image_below_64px_width()
+    {
+        var tall = CreateNoisyPngBase64(32, 8192);
+        const int maxBytes = 64 * 1024;
+        Assert.True(Convert.FromBase64String(tall).Length > maxBytes);
+
+        var fitted = ClipboardImageFactory.TryFitPngBase64(tall, maxBytes);
+
+        Assert.NotNull(fitted);
+        Assert.True(Convert.FromBase64String(fitted).Length <= maxBytes);
+        var image = ClipboardImageFactory.CreateFrozenBitmapImage(fitted);
+        Assert.InRange(image.PixelWidth, 1, 32);
+    }
+
+    [Fact]
     public void TryCreateThumbnailPngBase64_returns_decodable_thumbnail()
     {
         var thumbnail = ClipboardImageFactory.TryCreateThumbnailPngBase64(OnePixelPngBase64, 96);

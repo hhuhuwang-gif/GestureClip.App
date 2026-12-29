@@ -8,10 +8,12 @@ using GestureClip.Core.Gestures;
 using GestureClip.Core.Hotkeys;
 using GestureClip.Core.Privacy;
 using GestureClip.Core.Runtime;
+using GestureClip.Core.Screenshot;
 using GestureClip.Core.Settings;
 using GestureClip.Core.SystemInfo;
 using GestureClip.Features.Gestures;
 using GestureClip.Infrastructure.Paths;
+using Microsoft.Data.Sqlite;
 using Xunit;
 
 namespace GestureClip.Tests.Settings;
@@ -111,6 +113,90 @@ public sealed class SettingsViewModelTests
             Equals(value, "Ctrl + Alt + V"));
         Assert.Equal(1, hotkey.StopCount);
         Assert.Equal(1, hotkey.StartCount);
+    }
+
+    [Fact]
+    public async Task Changing_region_screenshot_hotkey_saves_setting_and_restarts_hotkey_service()
+    {
+        var settings = new FakeSettingsService();
+        var hotkey = new FakeGlobalHotkeyService();
+        var viewModel = CreateViewModel(settings: settings, hotkey: hotkey);
+
+        viewModel.RegionScreenshotHotkeyText = "Ctrl+Alt+S";
+
+        await WaitForAsync(() =>
+            settings.Values.TryGetValue(SettingKeys.HotkeyRegionScreenshotKey, out var value) &&
+            Equals(value, "Ctrl + Alt + S"));
+        Assert.Equal(1, hotkey.StopCount);
+        Assert.Equal(1, hotkey.StartCount);
+    }
+
+    [Fact]
+    public async Task Capture_screenshot_actions_update_status_text()
+    {
+        var screenshot = new FakeScreenshotService();
+        var viewModel = CreateViewModel(screenshotService: screenshot);
+
+        await viewModel.CaptureRegionScreenshotAsync();
+        Assert.Equal(1, screenshot.RegionCalls);
+        Assert.Contains("区域截图已复制到剪贴板", viewModel.ScreenshotStatusText);
+
+        await viewModel.CaptureWindowScreenshotAsync();
+        Assert.Equal(1, screenshot.WindowCalls);
+        Assert.Contains("窗口截图已复制到剪贴板", viewModel.ScreenshotStatusText);
+
+        await viewModel.CaptureLongScreenshotAsync();
+        Assert.Equal(1, screenshot.LongCalls);
+        Assert.Contains("100×300", viewModel.ScreenshotStatusText);
+        Assert.Contains("2 帧", viewModel.ScreenshotStatusText);
+    }
+
+    [Fact]
+    public async Task Capture_long_screenshot_maps_cancel_and_failure_status()
+    {
+        var screenshot = new FakeScreenshotService
+        {
+            LongResult = new LongScreenshotResult(LongScreenshotEndReason.Cancelled, null, 1, 0, 0)
+        };
+        var viewModel = CreateViewModel(screenshotService: screenshot);
+
+        await viewModel.CaptureLongScreenshotAsync();
+        Assert.Contains("已取消", viewModel.ScreenshotStatusText);
+
+        screenshot.LongResult = new LongScreenshotResult(LongScreenshotEndReason.Failed, null, 1, 0, 0);
+        await viewModel.CaptureLongScreenshotAsync();
+        Assert.Contains("失败", viewModel.ScreenshotStatusText);
+    }
+
+    [Fact]
+    public void Privacy_sensitive_suppression_defaults_on_and_loads_saved_values()
+    {
+        var defaults = CreateViewModel(settings: new FakeSettingsService());
+        Assert.True(defaults.PrivacySuppressSensitive);
+        Assert.True(defaults.PrivacySuppressPasswordFields);
+
+        var settings = new FakeSettingsService();
+        settings.Values[SettingKeys.PrivacySuppressSensitive] = false;
+        settings.Values[SettingKeys.PrivacySuppressPasswordFields] = true;
+        var viewModel = CreateViewModel(settings: settings);
+        Assert.False(viewModel.PrivacySuppressSensitive);
+        Assert.True(viewModel.PrivacySuppressPasswordFields);
+    }
+
+    [Fact]
+    public async Task Privacy_sensitive_suppression_toggles_persist_settings()
+    {
+        var settings = new FakeSettingsService();
+        var viewModel = CreateViewModel(settings: settings);
+
+        viewModel.PrivacySuppressSensitive = false;
+        viewModel.PrivacySuppressPasswordFields = false;
+
+        await WaitForAsync(() =>
+            settings.Values.TryGetValue(SettingKeys.PrivacySuppressSensitive, out var suppressSensitive) &&
+            Equals(suppressSensitive, false) &&
+            settings.Values.TryGetValue(SettingKeys.PrivacySuppressPasswordFields, out var suppressPasswordFields) &&
+            Equals(suppressPasswordFields, false));
     }
 
     [Fact]
@@ -876,6 +962,34 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
+    public async Task Database_maintenance_failures_show_actionable_corrupt_message_with_path()
+    {
+        var failure = new SqliteException("file is not a database", 26);
+        var database = new FakeDatabaseMaintenanceService { SnapshotException = failure };
+        var viewModel = CreateViewModel(databaseMaintenance: database);
+
+        await WaitForAsync(() => viewModel.DatabaseSummaryText.Contains("已损坏"));
+        Assert.Contains(viewModel.DatabasePath, viewModel.DatabaseSummaryText);
+        Assert.Contains("不会自动删除", viewModel.DatabaseSummaryText);
+
+        database.SnapshotException = null;
+        database.CheckpointException = failure;
+        viewModel.CheckpointDatabaseCommand.Execute(null);
+        await WaitForAsync(() =>
+            viewModel.DatabaseStatusText.Contains("已损坏") && !viewModel.IsMaintenanceBusy);
+        Assert.Contains("WAL 检查点失败", viewModel.DatabaseStatusText);
+        Assert.Contains(viewModel.DatabasePath, viewModel.DatabaseStatusText);
+
+        database.CheckpointException = null;
+        database.VacuumException = new SqliteException("attempt to write a readonly database", 8);
+        viewModel.VacuumDatabaseCommand.Execute(null);
+        await WaitForAsync(() =>
+            viewModel.DatabaseStatusText.Contains("只读") && !viewModel.IsMaintenanceBusy);
+        Assert.Contains("数据库整理（VACUUM）失败", viewModel.DatabaseStatusText);
+        Assert.Contains("未被修改", viewModel.DatabaseStatusText);
+    }
+
+    [Fact]
     public async Task Auto_backup_runs_under_busy_gate_and_reports_result()
     {
         var backup = new FakeClipboardBackupService();
@@ -943,7 +1057,8 @@ public sealed class SettingsViewModelTests
         FakeClipboardService? clipboardService = null,
         FakeAppLifecycleService? lifecycle = null,
         FakeClipboardBackupService? clipboardBackup = null,
-        FakeDatabaseMaintenanceService? databaseMaintenance = null)
+        FakeDatabaseMaintenanceService? databaseMaintenance = null,
+        FakeScreenshotService? screenshotService = null)
     {
         settings ??= new FakeSettingsService();
         return new SettingsViewModel(
@@ -970,7 +1085,8 @@ public sealed class SettingsViewModelTests
             workerLevel ?? new FakeWorkerLevelService(),
             appLifecycleService: lifecycle,
             clipboardBackupService: clipboardBackup,
-            databaseMaintenanceService: databaseMaintenance);
+            databaseMaintenanceService: databaseMaintenance,
+            screenshotService: screenshotService);
     }
 
     private static async Task WaitForAsync(Func<bool> condition)
@@ -987,6 +1103,40 @@ public sealed class SettingsViewModelTests
         }
 
         Assert.True(condition());
+    }
+
+    private sealed class FakeScreenshotService : IScreenshotService
+    {
+        public bool RegionResult { get; set; } = true;
+        public bool WindowResult { get; set; } = true;
+        public LongScreenshotResult LongResult { get; set; } = new(
+            LongScreenshotEndReason.Completed,
+            [1],
+            2,
+            100,
+            300);
+
+        public int RegionCalls { get; private set; }
+        public int WindowCalls { get; private set; }
+        public int LongCalls { get; private set; }
+
+        public Task<bool> CaptureRegionAsync(CancellationToken cancellationToken = default)
+        {
+            RegionCalls++;
+            return Task.FromResult(RegionResult);
+        }
+
+        public Task<bool> CaptureWindowAtCursorAsync(CancellationToken cancellationToken = default)
+        {
+            WindowCalls++;
+            return Task.FromResult(WindowResult);
+        }
+
+        public Task<LongScreenshotResult> CaptureLongAsync(CancellationToken cancellationToken = default)
+        {
+            LongCalls++;
+            return Task.FromResult(LongResult);
+        }
     }
 
     private sealed class FakeWorkerLevelService : IWorkerLevelService
@@ -1282,21 +1432,39 @@ public sealed class SettingsViewModelTests
         public int VacuumCalls { get; private set; }
         public TaskCompletionSource<bool>? CheckpointStarted { get; set; }
         public Task<DatabaseMaintenanceResult>? CheckpointHandler { get; set; }
+        public Exception? SnapshotException { get; set; }
+        public Exception? CheckpointException { get; set; }
+        public Exception? VacuumException { get; set; }
         public Task<DatabaseMaintenanceSnapshot> GetSnapshotAsync(CancellationToken cancellationToken)
         {
             SnapshotCalls++;
+            if (SnapshotException is not null)
+            {
+                return Task.FromException<DatabaseMaintenanceSnapshot>(SnapshotException);
+            }
+
             return Task.FromResult(new DatabaseMaintenanceSnapshot("db", 1024, 0, 1, 4096, 0, 0, 2));
         }
         public Task<DatabaseMaintenanceResult> CheckpointAsync(CancellationToken cancellationToken)
         {
             CheckpointCalls++;
             CheckpointStarted?.TrySetResult(true);
+            if (CheckpointException is not null)
+            {
+                return Task.FromException<DatabaseMaintenanceResult>(CheckpointException);
+            }
+
             return CheckpointHandler
                 ?? Task.FromResult(new DatabaseMaintenanceResult("checkpoint", 1024, 1024, 0, 0, 0, 0, "WAL 检查点完成。"));
         }
         public Task<DatabaseMaintenanceResult> VacuumAsync(CancellationToken cancellationToken)
         {
             VacuumCalls++;
+            if (VacuumException is not null)
+            {
+                return Task.FromException<DatabaseMaintenanceResult>(VacuumException);
+            }
+
             return Task.FromResult(new DatabaseMaintenanceResult("vacuum", 2048, 1024, 1024, 0, 0, 0, "数据库整理完成。"));
         }
     }

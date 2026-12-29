@@ -62,6 +62,25 @@ public sealed class ImageBase64ToSourceConverterTests
     }
 
     [Fact]
+    public void Convert_reuses_cached_bitmap_across_raw_data_uri_and_wrapped_forms()
+    {
+        var converter = new ImageBase64ToSourceConverter();
+        var wrapped = OnePixelPngBase64.Insert(24, "\r\n").Insert(54, "\n");
+
+        var raw = converter.Convert(OnePixelPngBase64, typeof(BitmapImage), 96, CultureInfo.InvariantCulture);
+        var dataUri = converter.Convert(
+            $"data:image/png;base64,{OnePixelPngBase64}",
+            typeof(BitmapImage),
+            96,
+            CultureInfo.InvariantCulture);
+        var wrappedResult = converter.Convert(wrapped, typeof(BitmapImage), 96, CultureInfo.InvariantCulture);
+
+        Assert.NotNull(raw);
+        Assert.Same(raw, dataUri);
+        Assert.Same(raw, wrappedResult);
+    }
+
+    [Fact]
     public void Convert_uses_separate_cache_entries_for_different_decode_widths()
     {
         var converter = new ImageBase64ToSourceConverter();

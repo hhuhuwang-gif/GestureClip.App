@@ -61,6 +61,8 @@ new("推荐手势", "动作绑定 / 推荐", "推荐 手势 一键应用", "bind
         new("隐私与屏蔽名单", "隐私", "隐私 屏蔽 黑名单 进程", "privacy", "PrivacyPageIntro"),
         new("添加进程", "隐私 / 添加进程", "添加 进程名 exe 屏蔽", "privacy", "SectionPrivacyAdd"),
         new("屏蔽名单", "隐私 / 屏蔽名单", "名单 删除 剪贴板 手势", "privacy", "SectionPrivacyList"),
+        new("敏感内容保护", "隐私 / 敏感内容保护", "敏感 验证码 银行卡 令牌 私钥 身份证 跳过捕获 遮罩 OCR Luhn", "privacy", "SectionSensitiveProtection"),
+        new("密码输入窗口暂停捕获", "隐私 / 敏感内容保护", "密码输入窗口 密码框 密码管理器 暂停捕获", "privacy", "SectionSensitiveProtection"),
         new("剪贴板历史备份", "备份与维护 / 剪贴板历史备份", "备份 恢复 导出 导入 剪贴板 历史 自动备份", "backup", "SectionBackupRestore"),
         new("整包配置迁移", "备份与维护 / 整包配置迁移", "配置 迁移 导入 导出 校验 设置 屏蔽名单 宏 常用语", "backup", "SectionConfigPackage"),
         new("常用语库", "备份与维护 / 常用语库", "常用语 话术 分组 搜索 模板变量 timestamp uuid random", "backup", "SectionSnippetLibrary"),

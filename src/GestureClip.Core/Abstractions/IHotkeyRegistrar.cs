@@ -12,6 +12,8 @@ public interface IHotkeyRegistrar
 
     event EventHandler? PasteQueueHotkeyPressed;
 
+    event EventHandler? RegionScreenshotHotkeyPressed;
+
     bool RegisterOpenClipboardHotkey(HotkeyDefinition hotkey);
 
     void UnregisterOpenClipboardHotkey();
@@ -27,6 +29,10 @@ public interface IHotkeyRegistrar
     bool RegisterPasteQueueHotkey(HotkeyDefinition hotkey);
 
     void UnregisterPasteQueueHotkey();
+
+    bool RegisterRegionScreenshotHotkey(HotkeyDefinition hotkey);
+
+    void UnregisterRegionScreenshotHotkey();
 
     int GetLastError();
 }

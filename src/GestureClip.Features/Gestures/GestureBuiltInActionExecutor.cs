@@ -26,6 +26,7 @@ public sealed class GestureBuiltInActionExecutor : IMouseGestureActionExecutor
     private readonly IAssistantActionExecutor _assistantActionExecutor;
     private readonly IQuickActionCenterService _quickActionCenterService;
     private readonly IPlainTextPasteService _plainTextPasteService;
+    private readonly IScreenshotService _screenshotService;
     private readonly IAppSmartPasteRuleService _appSmartPasteRuleService;
     private readonly ILogger<GestureBuiltInActionExecutor> _logger;
 
@@ -44,6 +45,7 @@ public sealed class GestureBuiltInActionExecutor : IMouseGestureActionExecutor
         IAssistantActionExecutor assistantActionExecutor,
         IQuickActionCenterService quickActionCenterService,
         IPlainTextPasteService plainTextPasteService,
+        IScreenshotService screenshotService,
         IAppSmartPasteRuleService appSmartPasteRuleService,
         ILogger<GestureBuiltInActionExecutor> logger)
     {
@@ -61,6 +63,7 @@ public sealed class GestureBuiltInActionExecutor : IMouseGestureActionExecutor
         _assistantActionExecutor = assistantActionExecutor;
         _quickActionCenterService = quickActionCenterService;
         _plainTextPasteService = plainTextPasteService;
+        _screenshotService = screenshotService;
         _appSmartPasteRuleService = appSmartPasteRuleService;
         _logger = logger;
     }
@@ -314,6 +317,18 @@ public sealed class GestureBuiltInActionExecutor : IMouseGestureActionExecutor
 
             case BuiltInGestureAction.Screenshot:
                 _keyboardInputSender.SendShortcut(KeyboardInputNativeMethods.VkLWin, KeyboardInputNativeMethods.VkShift, KeyboardInputNativeMethods.VkS);
+                break;
+
+            case BuiltInGestureAction.RegionScreenshot:
+                await _screenshotService.CaptureRegionAsync(cancellationToken);
+                break;
+
+            case BuiltInGestureAction.WindowScreenshot:
+                await _screenshotService.CaptureWindowAtCursorAsync(cancellationToken);
+                break;
+
+            case BuiltInGestureAction.LongScreenshot:
+                await _screenshotService.CaptureLongAsync(cancellationToken);
                 break;
 
             case BuiltInGestureAction.NextVirtualDesktop:

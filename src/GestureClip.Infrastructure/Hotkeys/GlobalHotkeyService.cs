@@ -11,6 +11,7 @@ public sealed class GlobalHotkeyService : IGlobalHotkeyService
     private readonly IClipboardOverlayService _clipboardOverlayService;
     private readonly IQuickActionCenterService _quickActionCenterService;
     private readonly IPlainTextPasteService _plainTextPasteService;
+    private readonly IScreenshotService _screenshotService;
     private readonly ISettingsService _settingsService;
     private readonly ILogger<GlobalHotkeyService> _logger;
     private int _started;
@@ -20,6 +21,7 @@ public sealed class GlobalHotkeyService : IGlobalHotkeyService
         IClipboardOverlayService clipboardOverlayService,
         IQuickActionCenterService quickActionCenterService,
         IPlainTextPasteService plainTextPasteService,
+        IScreenshotService screenshotService,
         ISettingsService settingsService,
         ILogger<GlobalHotkeyService> logger)
     {
@@ -27,6 +29,7 @@ public sealed class GlobalHotkeyService : IGlobalHotkeyService
         _clipboardOverlayService = clipboardOverlayService;
         _quickActionCenterService = quickActionCenterService;
         _plainTextPasteService = plainTextPasteService;
+        _screenshotService = screenshotService;
         _settingsService = settingsService;
         _logger = logger;
     }
@@ -44,9 +47,11 @@ public sealed class GlobalHotkeyService : IGlobalHotkeyService
         _registrar.HotkeyPressed += OnHotkeyPressed;
         _registrar.QuickActionHotkeyPressed += OnQuickActionHotkeyPressed;
         _registrar.PastePlainTextHotkeyPressed += OnPastePlainTextHotkeyPressed;
+        _registrar.RegionScreenshotHotkeyPressed += OnRegionScreenshotHotkeyPressed;
         RegisterClipboardHotkey();
         RegisterQuickActionHotkey();
         RegisterPastePlainTextHotkey();
+        RegisterRegionScreenshotHotkey();
     }
 
     public void Stop()
@@ -59,9 +64,11 @@ public sealed class GlobalHotkeyService : IGlobalHotkeyService
         _registrar.HotkeyPressed -= OnHotkeyPressed;
         _registrar.QuickActionHotkeyPressed -= OnQuickActionHotkeyPressed;
         _registrar.PastePlainTextHotkeyPressed -= OnPastePlainTextHotkeyPressed;
+        _registrar.RegionScreenshotHotkeyPressed -= OnRegionScreenshotHotkeyPressed;
         _registrar.UnregisterOpenClipboardHotkey();
         _registrar.UnregisterOpenQuickActionHotkey();
         _registrar.UnregisterPastePlainTextHotkey();
+        _registrar.UnregisterRegionScreenshotHotkey();
         Status = new HotkeyStatus(HotkeyRegistrationState.NotStarted, "未注册");
         _logger.LogInformation("Global hotkey unregistered.");
     }
@@ -168,9 +175,49 @@ public sealed class GlobalHotkeyService : IGlobalHotkeyService
             _registrar.GetLastError());
     }
 
+    private void RegisterRegionScreenshotHotkey()
+    {
+        if (!_settingsService.Get(SettingKeys.HotkeyRegionScreenshotEnabled, true))
+        {
+            return;
+        }
+
+        var hotkey = HotkeyDefinition.ParseOrDefault(_settingsService.Get(
+            SettingKeys.HotkeyRegionScreenshotKey,
+            HotkeyDefinition.DefaultRegionScreenshot));
+
+        if (_registrar.RegisterRegionScreenshotHotkey(hotkey))
+        {
+            _logger.LogInformation("Region screenshot hotkey registered: {Hotkey}.", hotkey.DisplayText);
+            return;
+        }
+
+        var firstError = _registrar.GetLastError();
+        var fallback = HotkeyDefinition.ParseOrDefault(HotkeyDefinition.FallbackRegionScreenshot);
+        if (!string.Equals(hotkey.DisplayText, fallback.DisplayText, StringComparison.Ordinal) &&
+            _registrar.RegisterRegionScreenshotHotkey(fallback))
+        {
+            _logger.LogInformation(
+                "Region screenshot hotkey fallback registered: {Hotkey}.",
+                fallback.DisplayText);
+            return;
+        }
+
+        var error = _registrar.GetLastError();
+        _logger.LogWarning(
+            "Region screenshot hotkey registration failed. Hotkey={Hotkey} Win32Error={Win32Error}",
+            hotkey.DisplayText,
+            error == 0 ? firstError : error);
+    }
+
     private void OnHotkeyPressed(object? sender, EventArgs e)
     {
         _ = ShowClipboardOverlayAsync();
+    }
+
+    private void OnRegionScreenshotHotkeyPressed(object? sender, EventArgs e)
+    {
+        _ = CaptureRegionScreenshotAsync();
     }
 
     private void OnQuickActionHotkeyPressed(object? sender, EventArgs e)
@@ -228,6 +275,18 @@ public sealed class GlobalHotkeyService : IGlobalHotkeyService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Plain text paste hotkey action failed.");
+        }
+    }
+
+    private async Task CaptureRegionScreenshotAsync()
+    {
+        try
+        {
+            await _screenshotService.CaptureRegionAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Region screenshot hotkey action failed.");
         }
     }
 }

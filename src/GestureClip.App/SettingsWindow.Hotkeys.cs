@@ -206,6 +206,7 @@ public partial class SettingsWindow
         "OpenClipboard" => "打开历史",
         "OpenQuickAction" => "快捷动作",
         "PastePlainText" => "纯文本粘贴",
+        "RegionScreenshot" => "区域截图",
         _ => tag
     };
 
@@ -215,6 +216,7 @@ public partial class SettingsWindow
             "OpenClipboard" => HotkeyDefinition.DefaultOpenClipboardOverlay,
             "OpenQuickAction" => HotkeyDefinition.DefaultOpenQuickActionCenter,
             "PastePlainText" => HotkeyDefinition.DefaultPastePlainText,
+            "RegionScreenshot" => HotkeyDefinition.DefaultRegionScreenshot,
             _ => HotkeyDefinition.DefaultOpenClipboardOverlay
         };
 
@@ -230,6 +232,7 @@ public partial class SettingsWindow
             "OpenClipboard" => vm.OpenClipboardHotkeyText,
             "OpenQuickAction" => vm.OpenQuickActionHotkeyText,
             "PastePlainText" => vm.PastePlainTextHotkeyText,
+            "RegionScreenshot" => vm.RegionScreenshotHotkeyText,
             _ => box.Text ?? string.Empty
         };
     }
@@ -264,6 +267,10 @@ public partial class SettingsWindow
             case "PastePlainText":
                 vm.PastePlainTextHotkeyText = text;
                 box.Text = vm.PastePlainTextHotkeyText;
+                break;
+            case "RegionScreenshot":
+                vm.RegionScreenshotHotkeyText = text;
+                box.Text = vm.RegionScreenshotHotkeyText;
                 break;
             default:
                 box.Text = text;

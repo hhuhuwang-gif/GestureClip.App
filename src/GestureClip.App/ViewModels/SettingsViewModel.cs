@@ -185,7 +185,8 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
         IAppLifecycleService? appLifecycleService = null,
         IClipboardBackupService? clipboardBackupService = null,
         IConfigMigrationService? configMigrationService = null,
-        IDatabaseMaintenanceService? databaseMaintenanceService = null)
+        IDatabaseMaintenanceService? databaseMaintenanceService = null,
+        IScreenshotService? screenshotService = null)
     {
         _settingsService = settingsService;
         _themeService = themeService;
@@ -212,6 +213,7 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
         _clipboardBackupService = clipboardBackupService;
         _configMigrationService = configMigrationService;
         _databaseMaintenanceService = databaseMaintenanceService;
+        _screenshotService = screenshotService;
         GestureActionOptionsView = CollectionViewSource.GetDefaultView(GestureActionOptions);
         GestureActionOptionsView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(GestureActionOptionViewModel.Category)));
         DatabasePath = paths.DatabasePath;
@@ -319,6 +321,12 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
         _pastePlainTextHotkeyText = HotkeyDefinition.TryParse(pastePlainHotkeyText, out var pastePlainHotkey)
             ? pastePlainHotkey.DisplayText
             : HotkeyDefinition.DefaultPastePlainText;
+        var regionScreenshotHotkeyText = _settingsService.Get(
+            SettingKeys.HotkeyRegionScreenshotKey,
+            HotkeyDefinition.DefaultRegionScreenshot);
+        _regionScreenshotHotkeyText = HotkeyDefinition.TryParse(regionScreenshotHotkeyText, out var regionScreenshotHotkey)
+            ? regionScreenshotHotkey.DisplayText
+            : HotkeyDefinition.DefaultRegionScreenshot;
         _gestureStrokeColor = _settingsService.Get(SettingKeys.GestureStrokeColor, "#8CC8FF");
 
         _snippet1Text = _settingsService.Get(SettingKeys.GestureSnippet1Text, "好的，收到。");

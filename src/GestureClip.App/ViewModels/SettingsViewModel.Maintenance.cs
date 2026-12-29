@@ -7,6 +7,7 @@ using GestureClip.Core.Abstractions;
 using GestureClip.Core.Clipboard;
 using GestureClip.Core.Configuration;
 using GestureClip.Core.Settings;
+using GestureClip.Infrastructure.Database;
 
 namespace GestureClip.App.ViewModels;
 
@@ -809,7 +810,7 @@ public sealed partial class SettingsViewModel
         }
         catch (Exception ex)
         {
-            DatabaseSummaryText = $"读取数据库状态失败：{ex.Message}";
+            DatabaseSummaryText = DatabaseErrorDescriber.Describe(ex, DatabasePath, "读取数据库状态");
         }
     }
 
@@ -831,7 +832,7 @@ public sealed partial class SettingsViewModel
         }
         catch (Exception ex)
         {
-            DatabaseStatusText = $"WAL 检查点失败：{ex.Message}";
+            DatabaseStatusText = DatabaseErrorDescriber.Describe(ex, DatabasePath, "WAL 检查点");
         }
     }
 
@@ -861,7 +862,7 @@ public sealed partial class SettingsViewModel
         }
         catch (Exception ex)
         {
-            DatabaseStatusText = $"数据库整理失败：{ex.Message}";
+            DatabaseStatusText = DatabaseErrorDescriber.Describe(ex, DatabasePath, "数据库整理（VACUUM）");
         }
     }
 

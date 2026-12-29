@@ -23,9 +23,9 @@
 <p align="center">
   <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/latest"><strong>⬇ 下载最新版（Latest）</strong></a>
   ·
-  <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.52-beta/GestureClip-v0.6.52-beta-win-x64.zip"><strong>v0.6.52 Beta zip</strong></a>
+  <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.53-beta/GestureClip-v0.6.53-beta-win-x64.zip"><strong>v0.6.53 Beta zip</strong></a>
   ·
-  <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/tag/v0.6.52-beta">Release 说明</a>
+  <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/tag/v0.6.53-beta">Release 说明</a>
   ·
   <a href="CHANGELOG.md">更新日志</a>
 </p>
@@ -58,34 +58,35 @@
 | 右键手势 | **按住右键**上划复制、下划粘贴、左划后退、右划前进 |
 | 录制操作宏 | 按住右键画 `<` 开始或停止，画 `>` 回放或中止。也可用 `F8` / `F9` |
 | 本地文本处理 | `Ctrl + Shift + Q` 打开快捷动作 |
+| 区域 / 窗口截图 | `Ctrl + Shift + PrintScreen` 框选区域；窗口截图与滚动长截图在设置页、托盘菜单或手势动作中触发 |
 | 工位小熊（可选） | 托盘 → 工位小熊 → 填月薪与上下班时间 |
 
 推荐下载 **Setup zip**，解压后双击 `Setup.cmd` 安装到当前用户目录；也可解压便携 zip 后直接双击 `GestureClip.exe`（Windows x64 self-contained，一般**无需**安装 .NET）。
 
 ---
 
-## 当前版本：v0.6.52 Beta
+## 当前版本：v0.6.53 Beta
 
 | 资源 | 链接 |
 | --- | --- |
 | **推荐下载（Latest）** | [Releases / latest](https://github.com/hhuhuwang-gif/GestureClip.App/releases/latest) |
-| 安装包 | [GestureClip-Setup-v0.6.52-beta-win-x64.zip](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.52-beta/GestureClip-Setup-v0.6.52-beta-win-x64.zip) |
-| 便携包 | [GestureClip-v0.6.52-beta-win-x64.zip](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.52-beta/GestureClip-v0.6.52-beta-win-x64.zip) |
-| 校验文件 | [SHA256SUMS.txt](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.52-beta/SHA256SUMS.txt) |
+| 安装包 | [GestureClip-Setup-v0.6.53-beta-win-x64.zip](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.53-beta/GestureClip-Setup-v0.6.53-beta-win-x64.zip) |
+| 便携包 | [GestureClip-v0.6.53-beta-win-x64.zip](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.53-beta/GestureClip-v0.6.53-beta-win-x64.zip) |
+| 校验文件 | [SHA256SUMS.txt](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.53-beta/SHA256SUMS.txt) |
 | 历史版本 | 旧版在 Releases 里标记为 **Pre-release**，默认请用 Latest |
 
-### 本版亮点（v0.6.52）
+### 本版亮点（v0.6.53）
 
-- **维护操作串行化**：设置页“备份与维护”新增全局忙碌保护，执行备份、配置包、常用语、数据库维护或重启期间禁用维护区并显示提示，避免并发写盘或重复触发；重启失败会显示原因而不是抛出异常。
-- **自动备份更稳**：自动备份循环改在后台任务运行并随退出取消；同一时间只执行一次自动备份，失败时清理临时文件并保留原始错误。
-- **数据边界加固**：配置包导出失败清理临时文件并保留原始错误，导入写入前检查取消；常用语编辑拒绝与已有记录重复的内容并提示；宏至少保留 1 步；敏感内容识别正确处理空输入并收紧私钥标记；数据库维护取消或失败时不破坏现有历史。
-- **重启与更新**：重启并更新会显式标记退出；更新应用失败且重启脚本启动失败时保持当前程序运行。
-- **CI 与回归测试**：CI 同时运行 .NET 与 Rust 测试，新增覆盖备份并发/取消、配置迁移、常用语重复内容、宏步骤边界、数据库维护、重启流程与维护页忙碌态的测试。
-- **文档对齐**：帮助、已知问题与 README 对齐“智能粘贴默认保留原格式，仅按显式应用规则转换”的当前契约，并补充备份、配置迁移、维护与重启说明。
+- **任意页面截图**：新增区域截图（默认 `Ctrl + Shift + PrintScreen`，冲突时回退 `Ctrl + Alt + PrintScreen`）、窗口截图与滚动长截图；全屏覆盖层拖拽框选，单击捕获光标窗口，`Esc` 或右键取消；结果写入剪贴板并进入历史。设置页、托盘菜单和手势动作均可触发。
+- **滚动长截图与手动回退**：自动向下滚动并拼接（最多 30 帧、最大高度 16000 px）；自动滚动无位移或无法拼接时提供“继续截图 / 完成保存 / 取消”手动回退，取消不写入剪贴板，已截内容不丢失。硬件加速、DRM、无限滚动或动态内容窗口可能失败，可改用手动分段或 `Win + Shift + S`。
+- **数据库异常提示更明确**：启动与维护页区分数据库损坏、只读/权限不足、磁盘满、占用和迁移失败并给出路径与处理建议；不会自动删除或覆盖数据库，失败的迁移已回滚。
+- **图片剪贴板与缩略图修复**：同一图片的原始 Base64、`data:` URI 与带换行形式复用同一缩略图缓存，避免重复解码；修复窄而高的超大 PNG 压缩失败。
+- **设置页可访问性与空状态**：标题栏按钮、热键输入/录制按钮、方向按钮、隐私页字段与行内操作、诊断/关于控件补充读屏名称；智能粘贴、工作区与屏蔽名单列表为空时显示说明。
+- **隐私与文档一致性**：诊断包说明明确仅包含 `diagnostics.txt` 与 `logs/manifest.txt`，不含数据库、图片原图或原始日志；README、HELP、KNOWN_ISSUES、ROADMAP、BETA_TEST 与回归清单同步更新。
 
-v0.6.51 引入的剪贴板备份、整包配置迁移、宏步骤编辑、常用语库与数据库维护功能全部保留。
+v0.6.52 引入的维护操作串行化、自动备份加固、配置包/常用语/宏/数据库维护边界修复与重启更新失败保护全部保留。
 
-详见 [v0.6.52 Release 说明](docs/github-release-v0.6.52-beta.md)。
+详见 [v0.6.53 Release 说明](docs/github-release-v0.6.53-beta.md)。
 
 ### 延续功能（v0.6.45）
 
@@ -145,8 +146,16 @@ v0.6.51 引入的剪贴板备份、整包配置迁移、宏步骤编辑、常用
 | `Ctrl + \`` | 打开 / 关闭剪贴板历史 |
 | `Ctrl + Shift + Q` | 快捷动作面板（本地文本助手） |
 | `Ctrl + Shift + V` | 纯文本粘贴（可在设置中改） |
+| `Ctrl + Shift + PrintScreen` | 区域截图（被占用时回退 `Ctrl + Alt + PrintScreen`） |
 
 均可在设置中修改。
+
+### 桌面截图与滚动长截图
+
+- **区域截图**：按 `Ctrl + Shift + PrintScreen` 进入全屏冻结覆盖层，拖拽框选区域；单击可捕获鼠标所在窗口，`Esc` 或右键取消。结果写入剪贴板并进入历史。
+- **窗口截图 / 滚动长截图**：设置页「剪贴板 → 截图」或托盘菜单可直接触发；也可在鼠标手势动作中绑定「区域截图 / 窗口截图 / 滚动长截图」。
+- **滚动长截图**：自动向下滚动并拼接，最多 30 帧、最大高度 16000 px。自动滚动失败时会切入手动回退，按提示选择「继续截图 / 完成保存 / 取消」，取消不会写入剪贴板。
+- **限制**：滚动长截图尽力而为，硬件加速窗口、DRM 内容、无限滚动或动态内容可能无法正确拼接；失败时请改用手动分段截图或 Windows 系统截图工具。
 
 ### 3. 快捷动作（本地助手）
 
@@ -202,7 +211,7 @@ v0.6.51 引入的剪贴板备份、整包配置迁移、宏步骤编辑、常用
 | 不上云 | 不上传剪贴板正文、图片、工资与统计 |
 | 最小权限 | 不读浏览器正文、密码、Token、Cookie |
 | 可关可清 | 可暂停剪贴板 / 手势；可清空历史；可设应用黑名单 |
-| 安全导出 | 诊断包不含数据库与图片原图；日志不含剪贴板正文 |
+| 安全导出 | 诊断包仅含状态报告与日志清单，不含数据库、图片原图或原始日志正文；日志不记录剪贴板正文 |
 
 ```text
 数据：%LOCALAPPDATA%\GestureClip\gestureclip.db
@@ -225,7 +234,7 @@ v0.6.51 引入的剪贴板备份、整包配置迁移、宏步骤编辑、常用
 
 用户数据始终在 `%LOCALAPPDATA%\GestureClip\`。详见 [UPDATE.md](UPDATE.md)。
 
-> 当前 Beta **未代码签名**，SmartScreen 可能提示「未知发布者」，属预期现象。  
+> 当前 Beta **默认可能未代码签名**（需配置签名证书后才会签名），SmartScreen 可能提示「未知发布者」，属预期现象。
 > Releases 列表里旧版本标为 **Pre-release**，请优先下载带 **Latest** 的版本。
 
 ---
@@ -248,7 +257,7 @@ v0.6.37 起历史再复制会统一写成纯文本；也可用「复制为纯文
 程序会分别提示网络错误与 SHA-256 完整性错误；网络不可用时仍可到 [Latest](https://github.com/hhuhuwang-gif/GestureClip.App/releases/latest) 手动下载。
 
 **为什么 GitHub 上还有很多旧版本？**  
-历史包仍保留下载；已标为 Pre-release。日常请只用 **Latest = v0.6.52 Beta**。
+历史包仍保留下载；已标为 Pre-release。日常请只用 **Latest = v0.6.53 Beta**。
 
 ---
 

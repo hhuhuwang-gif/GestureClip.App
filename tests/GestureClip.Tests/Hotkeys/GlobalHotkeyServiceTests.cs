@@ -23,9 +23,11 @@ public sealed class GlobalHotkeyServiceTests
         Assert.Equal(1, registrar.RegisterCount);
         Assert.Equal(1, registrar.QuickActionRegisterCount);
         Assert.Equal(1, registrar.PastePlainRegisterCount);
+        Assert.Equal(1, registrar.RegionScreenshotRegisterCount);
         Assert.Equal(1, registrar.UnregisterCount);
         Assert.Equal(1, registrar.QuickActionUnregisterCount);
         Assert.Equal(1, registrar.PastePlainUnregisterCount);
+        Assert.Equal(1, registrar.RegionScreenshotUnregisterCount);
     }
 
     [Fact]
@@ -60,6 +62,42 @@ public sealed class GlobalHotkeyServiceTests
         service.Start();
 
         Assert.Equal("Ctrl + Shift + V", registrar.LastPastePlainHotkeyText);
+    }
+
+    [Fact]
+    public void Start_registers_default_region_screenshot_hotkey()
+    {
+        var registrar = new FakeHotkeyRegistrar();
+        var service = CreateService(registrar);
+
+        service.Start();
+
+        Assert.Equal("Ctrl + Shift + PrintScreen", registrar.LastRegionScreenshotHotkeyText);
+    }
+
+    [Fact]
+    public void Start_falls_back_when_region_screenshot_hotkey_is_occupied()
+    {
+        var registrar = new FakeHotkeyRegistrar { FailedRegionScreenshotHotkeys = { "Ctrl + Shift + PrintScreen" } };
+        var service = CreateService(registrar);
+
+        service.Start();
+
+        Assert.Equal("Ctrl + Alt + PrintScreen", registrar.LastRegionScreenshotHotkeyText);
+    }
+
+    [Fact]
+    public void Region_screenshot_hotkey_is_skipped_when_disabled()
+    {
+        var registrar = new FakeHotkeyRegistrar();
+        var settings = new FakeSettingsService();
+        settings.Values[SettingKeys.HotkeyRegionScreenshotEnabled] = false;
+        var service = CreateService(registrar, settings: settings);
+
+        service.Start();
+
+        Assert.Equal(0, registrar.RegionScreenshotRegisterCount);
+        Assert.Null(registrar.LastRegionScreenshotHotkeyText);
     }
 
     [Fact]
@@ -165,18 +203,35 @@ public sealed class GlobalHotkeyServiceTests
         Assert.Equal(1, plainPaste.CallCount);
     }
 
+    [Fact]
+    public async Task Region_screenshot_hotkey_triggers_capture_service()
+    {
+        var registrar = new FakeHotkeyRegistrar();
+        var screenshot = new FakeScreenshotService();
+        var service = CreateService(registrar, screenshot: screenshot);
+        service.Start();
+
+        registrar.RaiseRegionScreenshotHotkeyPressed();
+        await WaitForAsync(() => screenshot.RegionCount == 1);
+
+        Assert.Equal(1, screenshot.RegionCount);
+        Assert.Equal(0, screenshot.WindowCount);
+    }
+
     private static GlobalHotkeyService CreateService(
         FakeHotkeyRegistrar registrar,
         FakeClipboardOverlayService? overlay = null,
         FakeSettingsService? settings = null,
         FakeQuickActionCenterService? quickAction = null,
-        FakePlainTextPasteService? plainPaste = null)
+        FakePlainTextPasteService? plainPaste = null,
+        FakeScreenshotService? screenshot = null)
     {
         return new GlobalHotkeyService(
             registrar,
             overlay ?? new FakeClipboardOverlayService(),
             quickAction ?? new FakeQuickActionCenterService(),
             plainPaste ?? new FakePlainTextPasteService(),
+            screenshot ?? new FakeScreenshotService(),
             settings ?? new FakeSettingsService(),
             NullLogger<GlobalHotkeyService>.Instance);
     }
@@ -202,6 +257,7 @@ public sealed class GlobalHotkeyServiceTests
         public event EventHandler? HotkeyPressed;
         public event EventHandler? QuickActionHotkeyPressed;
         public event EventHandler? PastePlainTextHotkeyPressed;
+        public event EventHandler? RegionScreenshotHotkeyPressed;
         public bool RegisterResult { get; set; } = true;
         public int LastError { get; set; }
         public int RegisterCount { get; private set; }
@@ -210,6 +266,10 @@ public sealed class GlobalHotkeyServiceTests
         public int QuickActionUnregisterCount { get; private set; }
         public int PastePlainRegisterCount { get; private set; }
         public int PastePlainUnregisterCount { get; private set; }
+        public int RegionScreenshotRegisterCount { get; private set; }
+        public int RegionScreenshotUnregisterCount { get; private set; }
+        public List<string> FailedRegionScreenshotHotkeys { get; } = [];
+        public string? LastRegionScreenshotHotkeyText { get; private set; }
         public string? LastHotkeyText { get; private set; }
         public string? LastQuickActionHotkeyText { get; private set; }
         public string? LastPastePlainHotkeyText { get; private set; }
@@ -259,6 +319,24 @@ public sealed class GlobalHotkeyServiceTests
             PastePlainUnregisterCount++;
         }
 
+        public bool RegisterRegionScreenshotHotkey(HotkeyDefinition hotkey)
+        {
+            RegionScreenshotRegisterCount++;
+            LastRegionScreenshotHotkeyText = hotkey.DisplayText;
+            if (FailedRegionScreenshotHotkeys.Contains(hotkey.DisplayText, StringComparer.Ordinal))
+            {
+                LastError = 1409;
+                return false;
+            }
+
+            return true;
+        }
+
+        public void UnregisterRegionScreenshotHotkey()
+        {
+            RegionScreenshotUnregisterCount++;
+        }
+
         public event EventHandler? PasteQueueHotkeyPressed;
         public int PasteQueueRegisterCount { get; private set; }
         public int PasteQueueUnregisterCount { get; private set; }
@@ -283,6 +361,8 @@ public sealed class GlobalHotkeyServiceTests
         public void RaiseQuickActionHotkeyPressed() => QuickActionHotkeyPressed?.Invoke(this, EventArgs.Empty);
 
         public void RaisePastePlainTextHotkeyPressed() => PastePlainTextHotkeyPressed?.Invoke(this, EventArgs.Empty);
+
+        public void RaiseRegionScreenshotHotkeyPressed() => RegionScreenshotHotkeyPressed?.Invoke(this, EventArgs.Empty);
     }
 
     private sealed class FakeSettingsService : ISettingsService
@@ -356,6 +436,37 @@ public sealed class GlobalHotkeyServiceTests
         {
             CallCount++;
             return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FakeScreenshotService : IScreenshotService
+    {
+        public int RegionCount { get; private set; }
+        public int WindowCount { get; private set; }
+        public int LongCount { get; private set; }
+
+        public Task<bool> CaptureRegionAsync(CancellationToken cancellationToken = default)
+        {
+            RegionCount++;
+            return Task.FromResult(true);
+        }
+
+        public Task<bool> CaptureWindowAtCursorAsync(CancellationToken cancellationToken = default)
+        {
+            WindowCount++;
+            return Task.FromResult(true);
+        }
+
+        public Task<GestureClip.Core.Screenshot.LongScreenshotResult> CaptureLongAsync(
+            CancellationToken cancellationToken = default)
+        {
+            LongCount++;
+            return Task.FromResult(new GestureClip.Core.Screenshot.LongScreenshotResult(
+                GestureClip.Core.Screenshot.LongScreenshotEndReason.Completed,
+                null,
+                0,
+                0,
+                0));
         }
     }
 }

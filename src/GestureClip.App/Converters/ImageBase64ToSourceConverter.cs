@@ -53,13 +53,13 @@ public sealed class ImageBase64ToSourceConverter : IValueConverter
         try
         {
             var decodePixelWidth = GetDecodePixelWidth(parameter);
-            var cacheKey = new ImageCacheKey(rawBase64, decodePixelWidth);
+            var base64 = NormalizeBase64(rawBase64);
+            var cacheKey = new ImageCacheKey(base64, decodePixelWidth);
             if (TryGetCached(cacheKey, out var cached))
             {
                 return cached;
             }
 
-            var base64 = NormalizeBase64(rawBase64);
             var bytes = System.Convert.FromBase64String(base64);
             using var stream = new MemoryStream(bytes);
             var image = new BitmapImage();

@@ -40,6 +40,34 @@ public sealed partial class ClipboardServiceTests
     }
 
     [Fact]
+    public async Task CaptureTextAsync_skips_sensitive_text_when_suppression_setting_is_explicitly_enabled()
+    {
+        var repository = new FakeClipboardRepository();
+        var settings = new FakeSettingsService();
+        settings.Values[SettingKeys.PrivacySuppressSensitive] = true;
+        var service = CreateService(repository, settings: settings);
+
+        await service.CaptureTextAsync(Capture("password: hunter2pass"), CancellationToken.None);
+
+        Assert.Empty(repository.Items);
+    }
+
+    [Fact]
+    public async Task CaptureTextAsync_marks_sensitive_text_when_suppression_setting_is_disabled()
+    {
+        var repository = new FakeClipboardRepository();
+        var settings = new FakeSettingsService();
+        settings.Values[SettingKeys.PrivacySuppressSensitive] = false;
+        var service = CreateService(repository, settings: settings);
+
+        await service.CaptureTextAsync(Capture("password: hunter2pass"), CancellationToken.None);
+
+        var saved = Assert.Single(repository.Items);
+        Assert.Equal("password: hunter2pass", saved.TextContent);
+        Assert.True(saved.IsSensitive);
+    }
+
+    [Fact]
     public async Task CaptureTextAsync_keeps_plain_numeric_text_that_is_not_contextual_otp()
     {
         var repository = new FakeClipboardRepository();

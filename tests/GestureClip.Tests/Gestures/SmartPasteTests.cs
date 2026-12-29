@@ -323,10 +323,25 @@ public sealed class SmartPasteTests
             new FakeAssistantActionExecutor(),
             new FakeQuickActionCenterService(),
             new FakePlainTextPasteService(),
+            new FakeScreenshotService(),
             appSmartPasteRuleService ?? new FakeAppSmartPasteRuleService(),
             NullLogger<GestureBuiltInActionExecutor>.Instance);
     }
 
+
+    private sealed class FakeScreenshotService : IScreenshotService
+    {
+        public Task<bool> CaptureRegionAsync(CancellationToken cancellationToken = default) => Task.FromResult(false);
+        public Task<bool> CaptureWindowAtCursorAsync(CancellationToken cancellationToken = default) => Task.FromResult(false);
+        public Task<GestureClip.Core.Screenshot.LongScreenshotResult> CaptureLongAsync(
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new GestureClip.Core.Screenshot.LongScreenshotResult(
+                GestureClip.Core.Screenshot.LongScreenshotEndReason.Failed,
+                null,
+                0,
+                0,
+                0));
+    }
 
     private sealed class FakeAppSmartPasteRuleService : IAppSmartPasteRuleService
     {

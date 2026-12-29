@@ -1,0 +1,58 @@
+<Window x:Class="GestureClip.App.ScreenshotOverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="GestureClip 区域截图"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Topmost="True"
+        WindowStartupLocation="Manual"
+        Background="Black"
+        AllowsTransparency="False"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        PreviewKeyDown="OnPreviewKeyDown"
+        PreviewMouseLeftButtonDown="OnPreviewMouseLeftButtonDown"
+        PreviewMouseMove="OnPreviewMouseMove"
+        PreviewMouseLeftButtonUp="OnPreviewMouseLeftButtonUp"
+        PreviewMouseRightButtonDown="OnPreviewMouseRightButtonDown">
+    <Grid x:Name="RootGrid" Background="Black" ClipToBounds="True">
+        <Image x:Name="PreviewImage" Stretch="Fill" IsHitTestVisible="False" />
+        <Canvas x:Name="ShadeCanvas" IsHitTestVisible="False">
+            <Rectangle x:Name="ShadeTop" Fill="#66000000" />
+            <Rectangle x:Name="ShadeBottom" Fill="#66000000" />
+            <Rectangle x:Name="ShadeLeft" Fill="#66000000" />
+            <Rectangle x:Name="ShadeRight" Fill="#66000000" />
+            <Border x:Name="SelectionBorder"
+                    Visibility="Collapsed"
+                    BorderBrush="#22C55E"
+                    BorderThickness="2"
+                    Background="Transparent" />
+        </Canvas>
+        <Border x:Name="HintPanel"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Margin="0,20,0,0"
+                Background="#CC111827"
+                CornerRadius="8"
+                Padding="14,8"
+                IsHitTestVisible="False">
+            <TextBlock x:Name="HintText"
+                       Text="拖动选择区域；单击捕获窗口；Esc / 右键取消"
+                       Foreground="White"
+                       FontSize="14" />
+        </Border>
+        <Border x:Name="SizePanel"
+                Visibility="Collapsed"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Background="#CC111827"
+                CornerRadius="6"
+                Padding="8,4"
+                IsHitTestVisible="False">
+            <TextBlock x:Name="SizeText"
+                       Foreground="White"
+                       FontSize="13" />
+        </Border>
+    </Grid>
+</Window>

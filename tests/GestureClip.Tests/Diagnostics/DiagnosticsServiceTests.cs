@@ -58,12 +58,22 @@ public sealed class DiagnosticsServiceTests
         Assert.True(File.Exists(packagePath));
         using var archive = ZipFile.OpenRead(packagePath);
         Assert.Contains(archive.Entries, entry => entry.FullName == "diagnostics.txt");
-        Assert.Contains(archive.Entries, entry => entry.FullName.StartsWith("logs/", StringComparison.Ordinal));
+        Assert.Contains(archive.Entries, entry => entry.FullName == "logs/manifest.txt");
+        Assert.Equal(2, archive.Entries.Count);
         Assert.DoesNotContain(archive.Entries, entry => entry.FullName.Contains("gestureclip.db", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(archive.Entries, entry => entry.FullName.EndsWith(".log", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(archive.Entries, entry => entry.FullName.EndsWith(".png", StringComparison.OrdinalIgnoreCase));
         var reportEntry = archive.GetEntry("diagnostics.txt")!;
         using var reportReader = new StreamReader(reportEntry.Open());
         var report = await reportReader.ReadToEndAsync();
         Assert.DoesNotContain("secret clipboard text", report, StringComparison.OrdinalIgnoreCase);
+
+        var manifestEntry = archive.GetEntry("logs/manifest.txt")!;
+        using var manifestReader = new StreamReader(manifestEntry.Open());
+        var manifest = await manifestReader.ReadToEndAsync();
+        Assert.Contains("Raw log contents are excluded", manifest);
+        Assert.Contains("gestureclip-test.log", manifest);
+        Assert.Contains("Bytes=", manifest);
 
         foreach (var entry in archive.Entries)
         {

@@ -84,6 +84,9 @@ public static class GestureActionCatalog
         Option(BuiltInGestureAction.PageUp),
         Option(BuiltInGestureAction.PageDown),
         Option(BuiltInGestureAction.Screenshot),
+        Option(BuiltInGestureAction.RegionScreenshot),
+        Option(BuiltInGestureAction.WindowScreenshot),
+        Option(BuiltInGestureAction.LongScreenshot),
         Option(BuiltInGestureAction.NextVirtualDesktop),
         Option(BuiltInGestureAction.PreviousVirtualDesktop),
         Option(BuiltInGestureAction.FullScreen),
@@ -111,6 +114,9 @@ public static class GestureActionCatalog
         BuiltInGestureAction.InsertSnippet2 => "插入自定义话术 2（可在设置里改文案）。",
         BuiltInGestureAction.InsertSnippet3 => "插入自定义话术 3（可在设置里改文案）。",
         BuiltInGestureAction.OpenQuickActionCenter => "打开本地快捷动作面板，可搜索并执行文本处理。",
+        BuiltInGestureAction.RegionScreenshot => "冻结屏幕后框选任意区域，截图写入剪贴板并进入历史。",
+        BuiltInGestureAction.WindowScreenshot => "截取鼠标光标下的窗口，写入剪贴板并进入历史。",
+        BuiltInGestureAction.LongScreenshot => "选择窗口/区域后自动滚动并拼接长图；失败时可手动继续、完成或取消。",
         BuiltInGestureAction.AssistantTrim => "去掉剪贴板文本首尾空白，并写回系统剪贴板。",
         BuiltInGestureAction.AssistantNormalizeWhitespace => "合并多余空格后写回剪贴板。",
         BuiltInGestureAction.AssistantCollapseBlankLines => "合并多余空行后写回剪贴板。",
@@ -189,6 +195,9 @@ public static class GestureActionCatalog
         BuiltInGestureAction.PageUp or
         BuiltInGestureAction.PageDown or
         BuiltInGestureAction.Screenshot or
+        BuiltInGestureAction.RegionScreenshot or
+        BuiltInGestureAction.WindowScreenshot or
+        BuiltInGestureAction.LongScreenshot or
         BuiltInGestureAction.NextVirtualDesktop or
         BuiltInGestureAction.PreviousVirtualDesktop or
         BuiltInGestureAction.FullScreen or

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using GestureClip.App.Diagnostics;
 using GestureClip.Core.Abstractions;
+using GestureClip.Core.Screenshot;
 using GestureClip.Core.Settings;
 using GestureClip.Core.Workstation;
 using GestureClip.Infrastructure.Paths;
@@ -21,6 +22,7 @@ public sealed class TrayIconService : IDisposable
     private readonly IWorkstationDashboardService _workstationDashboardService;
     private readonly IWorkBearShareCardService _workBearShareCardService;
     private readonly IDiagnosticsService _diagnosticsService;
+    private readonly IScreenshotService _screenshotService;
     private readonly AppPathProvider _paths;
     private readonly ILogger<TrayIconService> _logger;
     private readonly MacroRecorderService _macroRecorder;
@@ -39,7 +41,8 @@ public sealed class TrayIconService : IDisposable
         IDiagnosticsService diagnosticsService,
         AppPathProvider paths,
         ILogger<TrayIconService> logger,
-        MacroRecorderService macroRecorder)
+        MacroRecorderService macroRecorder,
+        IScreenshotService screenshotService)
     {
         _appLifecycleService = appLifecycleService;
         _clipboardOverlayService = clipboardOverlayService;
@@ -52,6 +55,7 @@ public sealed class TrayIconService : IDisposable
         _paths = paths;
         _logger = logger;
         _macroRecorder = macroRecorder;
+        _screenshotService = screenshotService;
     }
 
     public void Initialize()
@@ -129,6 +133,15 @@ public sealed class TrayIconService : IDisposable
         {
             _menu.Items.Add("打开快捷动作 (Ctrl+Shift+Q)", null, async (_, _) => await _quickActionCenterService.ShowAsync());
         }
+
+        _menu.Items.Add("区域截图", null, async (_, _) => await CaptureScreenshotFromTrayAsync(
+            "区域截图",
+            () => _screenshotService.CaptureRegionAsync(CancellationToken.None)));
+        _menu.Items.Add("窗口截图", null, async (_, _) => await CaptureScreenshotFromTrayAsync(
+            "窗口截图",
+            () => _screenshotService.CaptureWindowAtCursorAsync(CancellationToken.None)));
+        _menu.Items.Add("滚动长截图", null, async (_, _) => await CaptureLongScreenshotFromTrayAsync());
+        _menu.Items.Add(new Forms.ToolStripSeparator());
 
         _menu.Items.Add("打开设置", null, (_, _) => _appLifecycleService.ShowSettingsWindow());
         if (_settingsService.Get(SettingKeys.WorkstationEnabled, true))
@@ -323,6 +336,45 @@ public sealed class TrayIconService : IDisposable
         await Task.Delay(duration);
         await _featureToggleService.SetGestureEnabledAsync(true, CancellationToken.None);
         ShowWorkBearBalloon("GestureClip", "鼠标手势已恢复。");
+    }
+
+    private async Task CaptureScreenshotFromTrayAsync(string name, Func<Task<bool>> capture)
+    {
+        try
+        {
+            if (!await capture())
+            {
+                ShowWorkBearBalloon("GestureClip", $"{name}未完成（已取消、正忙碌或捕获失败）。");
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to run screenshot action from tray: {Action}", name);
+            ShowWorkBearBalloon("GestureClip", $"{name}失败，请重试或查看日志。");
+        }
+    }
+
+    private async Task CaptureLongScreenshotFromTrayAsync()
+    {
+        try
+        {
+            var result = await _screenshotService.CaptureLongAsync(CancellationToken.None);
+            if (result.Succeeded)
+            {
+                ShowWorkBearBalloon(
+                    "GestureClip",
+                    $"滚动长截图已复制到剪贴板：{result.Width}×{result.Height}，共 {result.FrameCount} 帧。");
+            }
+            else if (result.Reason != LongScreenshotEndReason.Cancelled)
+            {
+                ShowWorkBearBalloon("GestureClip", "滚动长截图未完成，请重试、改用手动分段截图或 Win + Shift + S 系统截图。");
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to run long screenshot action from tray.");
+            ShowWorkBearBalloon("GestureClip", "滚动长截图失败，请重试、改用手动分段截图或查看日志。");
+        }
     }
 
 
