@@ -97,6 +97,15 @@ public partial class QuickActionCenterWindow : Window
         await _viewModel.RunDefaultAsync();
     }
 
+    private void FavoriteButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: QuickActionCenterItem item })
+        {
+            _viewModel.ToggleFavorite(item);
+            e.Handled = true;
+        }
+    }
+
     private void MoveSelectionAndReveal(int delta)
     {
         _viewModel.MoveSelection(delta);

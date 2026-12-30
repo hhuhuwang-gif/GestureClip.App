@@ -12,11 +12,15 @@ public sealed partial class QuickActionCenterViewModel : INotifyPropertyChanged
     private readonly IAssistantActionCatalog _catalog;
     private readonly IAssistantActionExecutor _executor;
     private readonly IClipboardTextReader _clipboardTextReader;
+    private readonly ISettingsService? _settings;
+    private readonly Dictionary<string, int> _actionOrder = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<string> _favoriteIds = [];
+    private readonly List<string> _recentIds = [];
     private string _searchText = "";
     private string _statusText = "复制一段文字，选择动作后回车执行。";
     private string _previewText = "";
     private string _inputHint = "";
-    private AssistantActionDefinition? _selectedAction;
+    private QuickActionCenterItem? _selectedAction;
     private bool _isBusy;
     private readonly AsyncRelayCommand _runSelectedCommand;
     private readonly AsyncRelayCommand _runAndPasteCommand;
@@ -25,17 +29,25 @@ public sealed partial class QuickActionCenterViewModel : INotifyPropertyChanged
     public QuickActionCenterViewModel(
         IAssistantActionCatalog catalog,
         IAssistantActionExecutor executor,
-        IClipboardTextReader clipboardTextReader)
+        IClipboardTextReader clipboardTextReader,
+        ISettingsService? settings = null)
     {
         _catalog = catalog;
         _executor = executor;
         _clipboardTextReader = clipboardTextReader;
+        _settings = settings;
 
         AllActions = catalog.GetActions()
             .Where(x => x.PrivacyLevel == AssistantPrivacyLevel.LocalOnly)
+            .Select(x => new QuickActionCenterItem(x))
             .ToList();
+        for (var index = 0; index < AllActions.Count; index++)
+        {
+            _actionOrder[AllActions[index].Id] = index;
+        }
 
-        FilteredActions = new ObservableCollection<AssistantActionDefinition>(AllActions);
+        LoadActionState();
+        FilteredActions = new ObservableCollection<QuickActionCenterItem>();
         _runSelectedCommand = new AsyncRelayCommand(
             _ => RunSelectedAsync(AssistantOutputKind.Clipboard), _ => CanRun());
         _runAndPasteCommand = new AsyncRelayCommand(
@@ -43,14 +55,15 @@ public sealed partial class QuickActionCenterViewModel : INotifyPropertyChanged
         _previewSelectedCommand = new AsyncRelayCommand(
             _ => RunSelectedAsync(AssistantOutputKind.Preview), _ => CanRunSelectedTextAction());
         RefreshInputCommand = new RelayCommand(_ => RefreshInputHint());
+        ApplyFilter();
         SelectedAction = FilteredActions.FirstOrDefault();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public IReadOnlyList<AssistantActionDefinition> AllActions { get; }
+    public IReadOnlyList<QuickActionCenterItem> AllActions { get; }
 
-    public ObservableCollection<AssistantActionDefinition> FilteredActions { get; }
+    public ObservableCollection<QuickActionCenterItem> FilteredActions { get; }
 
     public ICommand RunSelectedCommand => _runSelectedCommand;
 
@@ -76,7 +89,7 @@ public sealed partial class QuickActionCenterViewModel : INotifyPropertyChanged
         }
     }
 
-    public AssistantActionDefinition? SelectedAction
+    public QuickActionCenterItem? SelectedAction
     {
         get => _selectedAction;
         set

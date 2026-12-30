@@ -50,6 +50,43 @@ public sealed class QuickActionCenterDesignTests
         Assert.Contains("FocusVisualStyle", queueXaml);
     }
 
+    [Fact]
+    public void Window_exposes_favorite_and_recent_controls_with_local_persistence()
+    {
+        var xaml = File.ReadAllText(Find("src", "GestureClip.App", "QuickActionCenterWindow.xaml"));
+        var code = File.ReadAllText(Find("src", "GestureClip.App", "QuickActionCenterWindow.xaml.cs"));
+        var vm = File.ReadAllText(
+            Find("src", "GestureClip.App", "ViewModels", "QuickActionCenterViewModel.Actions.cs"));
+
+        Assert.Contains("FavoriteButton_Click", xaml);
+        Assert.Contains("FavoriteGlyph", xaml);
+        Assert.Contains("FavoriteButtonToolTip", xaml);
+        Assert.Contains("IsFavorite", xaml);
+        Assert.Contains("IsRecent", xaml);
+        Assert.Contains("最近使用", xaml);
+        Assert.Contains("★ 收藏", xaml);
+        Assert.Contains("ToggleFavorite(item)", code);
+        Assert.Contains("AssistantFavoriteActionIdsJson", vm);
+        Assert.Contains("AssistantRecentActionIdsJson", vm);
+        Assert.Contains("RecentActionLimit", vm);
+        Assert.Contains("收藏", File.ReadAllText(Find("CHANGELOG.md")));
+        Assert.Contains("收藏", File.ReadAllText(Find("README.md")));
+        Assert.Contains("收藏", File.ReadAllText(Find("HELP.md")));
+        Assert.Contains("收藏", File.ReadAllText(Find("docs", "OFFICE_WORKFLOW.md")));
+    }
+
+    [Fact]
+    public void Window_color_literals_use_valid_hex_formats()
+    {
+        var xaml = File.ReadAllText(Find("src", "GestureClip.App", "QuickActionCenterWindow.xaml"));
+        var invalid = System.Text.RegularExpressions.Regex.Matches(xaml, "#[0-9A-Fa-f]+")
+            .Select(match => match.Value)
+            .Where(value => value.Length != 4 && value.Length != 7 && value.Length != 9)
+            .ToArray();
+
+        Assert.Empty(invalid);
+    }
+
     private static string Find(params string[] segments)
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

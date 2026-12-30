@@ -9,7 +9,7 @@
     <Window.Resources>
         <RadialGradientBrush x:Key="CommandAmbient" Center="0.86,0.06" GradientOrigin="0.86,0.06"
                              RadiusX="0.76" RadiusY="1.15">
-            <GradientStop Color="#142E5E6AD2" Offset="0" />
+            <GradientStop Color="#142E5E6A" Offset="0" />
             <GradientStop Color="#0A2DD4BF" Offset="0.48" />
             <GradientStop Color="#00FFFFFF" Offset="1" />
         </RadialGradientBrush>
@@ -96,7 +96,7 @@
                         <TextBox x:Name="SearchBox" FontSize="15" BorderThickness="0"
                                  Background="Transparent" VerticalContentAlignment="Center"
                                  Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                                 Padding="8,0" Tag="搜索动作、分类或用途…"
+                                 Padding="8,0" Tag="搜索动作、分类或拼音首字母（如 qcsw）…"
                                  IsEnabled="{Binding CanSelectAction}"
                                  AutomationProperties.Name="搜索快捷动作" />
                     </DockPanel>
@@ -140,20 +140,53 @@
                                                 <Grid.RowDefinitions>
                                                     <RowDefinition Height="Auto" />
                                                     <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
                                                 </Grid.RowDefinitions>
-                                                <DockPanel>
-                                                    <Border DockPanel.Dock="Right" Style="{StaticResource CommandTagStyle}">
-                                                        <TextBlock Text="{Binding Category}" FontSize="9.5" FontWeight="SemiBold"
-                                                                   Foreground="{DynamicResource BrushPrimaryBright}" />
-                                                    </Border>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
                                                     <TextBlock Text="{Binding DisplayName}" Margin="0,0,8,0"
+                                                               VerticalAlignment="Center"
                                                                FontSize="14" FontWeight="SemiBold"
                                                                Foreground="{DynamicResource BrushTextPrimary}"
                                                                TextTrimming="CharacterEllipsis" />
-                                                </DockPanel>
+                                                    <Border Grid.Column="1" Style="{StaticResource CommandTagStyle}"
+                                                            VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Category}" FontSize="9.5" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource BrushPrimaryBright}" />
+                                                    </Border>
+                                                    <Button Grid.Column="2" Content="{Binding FavoriteGlyph}"
+                                                            Click="FavoriteButton_Click"
+                                                            ToolTip="{Binding FavoriteButtonToolTip}"
+                                                            AutomationProperties.Name="{Binding FavoriteButtonToolTip}"
+                                                            FocusVisualStyle="{StaticResource CommandFocusVisual}"
+                                                            Width="26" Height="24" MinWidth="0" Padding="0"
+                                                            Margin="4,0,0,0" FontSize="12" Cursor="Hand">
+                                                        <Button.Style>
+                                                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                                                                <Setter Property="Foreground" Value="{DynamicResource BrushTextMuted}" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource BrushPrimaryBright}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Button.Style>
+                                                    </Button>
+                                                </Grid>
                                                 <TextBlock Grid.Row="1" Text="{Binding Description}" Margin="0,4,0,0"
                                                            FontSize="11" Foreground="{DynamicResource BrushTextSecondary}"
                                                            TextTrimming="CharacterEllipsis" />
+                                                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,5,0,0"
+                                                            Visibility="{Binding IsRecent, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                    <Border Style="{StaticResource CommandTagStyle}" Padding="6,1">
+                                                        <TextBlock Text="最近使用" FontSize="9.5" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource BrushPrimaryBright}" />
+                                                    </Border>
+                                                </StackPanel>
                                             </Grid>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
@@ -265,7 +298,7 @@
                     <TextBlock Text="{Binding StatusText}" FontSize="11.5"
                                Foreground="{DynamicResource BrushTextSecondary}" TextTrimming="CharacterEllipsis" />
                     <TextBlock Grid.Column="1"
-                               Text="↑↓ 选择 · Enter 复制 · Shift+Enter 预览 · Ctrl+Enter 粘贴"
+                               Text="↑↓ 选择 · Enter 复制 · Shift+Enter 预览 · Ctrl+Enter 粘贴 · ★ 收藏"
                                Margin="18,0,0,0" FontFamily="Cascadia Mono, Consolas" FontSize="10.5"
                                Foreground="{DynamicResource BrushTextMuted}" />
                 </Grid>

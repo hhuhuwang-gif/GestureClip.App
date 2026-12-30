@@ -1,7 +1,10 @@
+using System.Text.Json;
 using GestureClip.App.ViewModels;
 using GestureClip.Core.Abstractions;
 using GestureClip.Core.Assistant;
+using GestureClip.Core.Settings;
 using GestureClip.Features.Assistant;
+using GestureClip.Tests.TestDoubles;
 using Xunit;
 
 namespace GestureClip.Tests.Assistant;
@@ -21,6 +24,17 @@ public sealed class QuickActionCenterViewModelTests
                 action.Category.Contains("JSON", StringComparison.OrdinalIgnoreCase) ||
                 action.Id.Contains("json", StringComparison.OrdinalIgnoreCase)));
         Assert.NotEmpty(vm.FilteredActions);
+    }
+
+    [Fact]
+    public void Search_matches_action_name_by_pinyin_initials()
+    {
+        var vm = CreateViewModel();
+
+        vm.SearchText = "qcsw";
+
+        Assert.Contains(vm.FilteredActions, action => action.Id == BuiltInAssistantActionCatalog.TrimId);
+        Assert.NotNull(vm.SelectedAction);
     }
 
     [Fact]
@@ -149,12 +163,118 @@ public sealed class QuickActionCenterViewModelTests
         Assert.NotSame(selectedAction, vm.SelectedAction);
     }
 
-    private static QuickActionCenterViewModel CreateViewModel(IAssistantActionExecutor? executor = null)
+    [Fact]
+    public void ToggleFavorite_pins_action_to_top_and_persists_locally()
+    {
+        var settings = new FakeSettingsService();
+        var vm = CreateViewModel(settings: settings);
+        var target = vm.AllActions.First(action => action.Id == BuiltInAssistantActionCatalog.JsonFormatId);
+
+        vm.ToggleFavorite(target);
+
+        Assert.Same(target, vm.FilteredActions[0]);
+        Assert.True(target.IsFavorite);
+        Assert.Contains("已收藏", vm.StatusText);
+        var saved = settings.Get<string>(SettingKeys.AssistantFavoriteActionIdsJson, "");
+        Assert.Contains(BuiltInAssistantActionCatalog.JsonFormatId, saved);
+
+        var reloaded = CreateViewModel(settings: settings);
+        Assert.Equal(BuiltInAssistantActionCatalog.JsonFormatId, reloaded.FilteredActions[0].Id);
+        Assert.True(reloaded.FilteredActions[0].IsFavorite);
+
+        var persisted = reloaded.FilteredActions[0];
+        reloaded.ToggleFavorite(persisted);
+
+        Assert.False(persisted.IsFavorite);
+        Assert.Contains("已取消收藏", reloaded.StatusText);
+        Assert.Equal(BuiltInAssistantActionCatalog.TrimId, reloaded.FilteredActions[0].Id);
+        Assert.DoesNotContain(
+            BuiltInAssistantActionCatalog.JsonFormatId,
+            settings.Get<string>(SettingKeys.AssistantFavoriteActionIdsJson, ""));
+    }
+
+    [Fact]
+    public async Task RunDefaultAsync_tracks_recent_actions_in_order_and_persists_locally()
+    {
+        var settings = new FakeSettingsService();
+        var vm = CreateViewModel(settings: settings);
+        var trim = vm.AllActions.First(action => action.Id == BuiltInAssistantActionCatalog.TrimId);
+        var json = vm.AllActions.First(action => action.Id == BuiltInAssistantActionCatalog.JsonFormatId);
+        vm.SelectedAction = trim;
+        await vm.RunDefaultAsync();
+        vm.SelectedAction = json;
+        await vm.RunDefaultAsync();
+
+        Assert.True(trim.IsRecent);
+        Assert.True(json.IsRecent);
+        Assert.Equal(BuiltInAssistantActionCatalog.JsonFormatId, vm.FilteredActions[0].Id);
+        Assert.Equal(BuiltInAssistantActionCatalog.TrimId, vm.FilteredActions[1].Id);
+        var saved = settings.Get<string>(SettingKeys.AssistantRecentActionIdsJson, "");
+        Assert.Contains(BuiltInAssistantActionCatalog.JsonFormatId, saved);
+        Assert.Contains(BuiltInAssistantActionCatalog.TrimId, saved);
+
+        var reloaded = CreateViewModel(settings: settings);
+        Assert.Equal(BuiltInAssistantActionCatalog.JsonFormatId, reloaded.FilteredActions[0].Id);
+        Assert.Equal(BuiltInAssistantActionCatalog.TrimId, reloaded.FilteredActions[1].Id);
+        Assert.True(reloaded.FilteredActions[0].IsRecent);
+    }
+
+    [Fact]
+    public async Task Recent_actions_are_capped_and_favorites_stay_above_them()
+    {
+        var settings = new FakeSettingsService();
+        var vm = CreateViewModel(settings: settings);
+        var favorite = vm.AllActions.First(action => action.Id == BuiltInAssistantActionCatalog.ExportDiagnosticsId);
+        vm.ToggleFavorite(favorite);
+        var executed = vm.AllActions.Take(10).ToList();
+        foreach (var action in executed)
+        {
+            vm.SelectedAction = action;
+            await vm.RunDefaultAsync();
+        }
+
+        Assert.Same(favorite, vm.FilteredActions[0]);
+        var recentOrder = vm.FilteredActions
+            .Where(action => !action.IsFavorite && action.IsRecent)
+            .Select(action => action.Id)
+            .ToList();
+        Assert.Equal(QuickActionCenterViewModel.RecentActionLimit, recentOrder.Count);
+        Assert.Equal(executed[^1].Id, recentOrder[0]);
+        Assert.DoesNotContain(executed[0].Id, recentOrder);
+        using var document = JsonDocument.Parse(settings.Get<string>(SettingKeys.AssistantRecentActionIdsJson, ""));
+        Assert.Equal(QuickActionCenterViewModel.RecentActionLimit, document.RootElement.GetArrayLength());
+    }
+
+    [Fact]
+    public void Favorite_ordering_keeps_pinyin_and_keyword_search_working()
+    {
+        var vm = CreateViewModel(settings: new FakeSettingsService());
+        var trim = vm.AllActions.First(action => action.Id == BuiltInAssistantActionCatalog.TrimId);
+        vm.ToggleFavorite(trim);
+
+        vm.SearchText = "qcsw";
+
+        Assert.Contains(vm.FilteredActions, action => action.Id == BuiltInAssistantActionCatalog.TrimId);
+
+        vm.SearchText = "json";
+
+        Assert.DoesNotContain(vm.FilteredActions, action => action.Id == BuiltInAssistantActionCatalog.TrimId);
+        Assert.NotEmpty(vm.FilteredActions);
+        Assert.All(vm.FilteredActions, action => Assert.True(
+            action.DisplayName.Contains("JSON", StringComparison.OrdinalIgnoreCase) ||
+            action.Category.Contains("JSON", StringComparison.OrdinalIgnoreCase) ||
+            action.Id.Contains("json", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private static QuickActionCenterViewModel CreateViewModel(
+        IAssistantActionExecutor? executor = null,
+        ISettingsService? settings = null)
     {
         return new QuickActionCenterViewModel(
             new BuiltInAssistantActionCatalog(),
             executor ?? new RecordingExecutor(),
-            new FakeClipboardTextReader("  sample  "));
+            new FakeClipboardTextReader("  sample  "),
+            settings);
     }
 
     private sealed class RecordingExecutor : IAssistantActionExecutor

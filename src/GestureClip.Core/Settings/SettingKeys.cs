@@ -26,6 +26,8 @@ public static class SettingKeys
     public const string HotkeyRegionScreenshotEnabled = "Hotkey.RegionScreenshot.Enabled";
     public const string HotkeyRegionScreenshotKey = "Hotkey.RegionScreenshot.Key";
     public const string AssistantEnabled = "Assistant.Enabled";
+    public const string AssistantFavoriteActionIdsJson = "Assistant.FavoriteActionIdsJson";
+    public const string AssistantRecentActionIdsJson = "Assistant.RecentActionIdsJson";
     public const string GestureEnabled = "Gesture.Enabled";
     public const string GestureShowOverlay = "Gesture.ShowOverlay";
     public const string GestureDebugEnabled = "Gesture.DebugEnabled";
