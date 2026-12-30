@@ -1,10 +1,10 @@
 # BETA_TEST
 
-GestureClip v0.6.53 Beta 公测检查清单。
+GestureClip v0.6.54 Beta 公测检查清单。
 
 ## 1. 安装测试
 
-- [ ] 下载 `GestureClip-Setup-v0.6.53-beta-win-x64.exe`（或便携包 `GestureClip-v0.6.53-beta-win-x64.zip`）
+- [ ] 下载 `GestureClip-Setup-v0.6.54-beta-win-x64.exe`（或便携包 `GestureClip-v0.6.54-beta-win-x64.zip`）
 - [ ] 运行安装器，或解压便携包到新目录
 - [ ] 启动 `GestureClip.exe`
 - [ ] 托盘图标出现
@@ -82,7 +82,17 @@ GestureClip v0.6.53 Beta 公测检查清单。
 - [ ] 导出诊断包仅包含 `diagnostics.txt` 与 `logs/manifest.txt`，不含数据库、图片原始内容或原始日志文件
 - [ ] 上传反馈前自行检查诊断内容中的本机路径
 
-## 9. 反馈模板
+## 9. 办公工具箱
+
+- [ ] 设置页首页「本次更新」展开后写明 v0.6.54 新功能（OCR 取字、多选合并、文本差异、Markdown 汇总、快捷动作收藏/最近/拼音搜索、启动与搜索提速）
+- [ ] 图片记录右键「复制图片中的文字（OCR）」可复制识别文字，无 OCR 时禁用并提示
+- [ ] 多选至少两条文本记录 → 右键「合并为新记录（按顺序，保留原记录）」，原记录不变
+- [ ] 多选恰好两条文本记录 → 右键「对比文本差异」打开差异窗口，可「复制差异结果」
+- [ ] 多选记录 → 右键「导出选中为 Markdown 汇总」，文件保存到 `%LOCALAPPDATA%\GestureClip\exports` 并复制到剪贴板
+- [ ] 快捷动作面板可 ☆/★ 收藏置顶、执行后进入「最近使用」（最多 8 条），输入 `qcsw` 命中「去除首尾空格」
+- [ ] 区域截图框选后显示操作条（完成 / 长截图 / 重选区域 / 窗口截图 / 取消）
+
+## 10. 反馈模板
 
 ```text
 GestureClip 版本：

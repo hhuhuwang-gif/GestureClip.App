@@ -68,9 +68,9 @@ public sealed class DocumentationConsistencyContractTests
         Assert.Contains("更完整的异常恢复和数据库备份提示。——已落地基础版", roadmap);
         Assert.Contains("疑似 Token / 密码不保存提醒。——已落地基础版", roadmap);
 
-        Assert.Contains("v0.6.53 Beta 公测检查清单", betaTest);
+        Assert.Contains("v0.6.54 Beta 公测检查清单", betaTest);
         Assert.DoesNotContain("v0.6.24", betaTest);
-        Assert.Contains("GestureClip-Setup-v0.6.53-beta-win-x64.exe", betaTest);
+        Assert.Contains("GestureClip-Setup-v0.6.54-beta-win-x64.exe", betaTest);
         Assert.Contains("## 7. 截图测试", betaTest);
         Assert.Contains("Ctrl + Shift + PrintScreen", betaTest);
         Assert.Contains("## 8. 数据库异常与诊断包", betaTest);

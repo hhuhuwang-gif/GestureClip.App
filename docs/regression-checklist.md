@@ -34,6 +34,15 @@ Use this checklist before publishing a build.
 - Gesture HUD appears and follows the gesture path.
 - Pages do not freeze or lose click input.
 
+## Office Toolkit
+
+- Settings "本次更新" lists v0.6.54 features (OCR copy, merge selected, text diff, Markdown export, quick action favorites/recent/pinyin, startup and search performance).
+- Image rows show local OCR summary and context menu "复制图片中的文字（OCR）" copies text; disabled with hint when no OCR text.
+- Selecting at least two text rows enables "合并为新记录（按顺序，保留原记录）" and creates a new plain text record while keeping originals.
+- Selecting exactly two text rows opens the text diff window with line numbers, +/-, statistics and "复制差异结果".
+- "导出选中为 Markdown 汇总" writes a .md under %LOCALAPPDATA%\GestureClip\exports and copies the file to the clipboard.
+- Quick action panel supports ☆/★ favorite pinning, recent list (max 8) and pinyin initials search (qcsw -> 去除首尾空格).
+
 ## Screenshots
 
 - Ctrl + Shift + PrintScreen opens the region overlay.

@@ -23,9 +23,9 @@
 <p align="center">
   <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/latest"><strong>⬇ 下载最新版（Latest）</strong></a>
   ·
-  <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.53-beta/GestureClip-v0.6.53-beta-win-x64.zip"><strong>v0.6.53 Beta zip</strong></a>
+  <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.54-beta/GestureClip-v0.6.54-beta-win-x64.zip"><strong>v0.6.54 Beta zip</strong></a>
   ·
-  <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/tag/v0.6.53-beta">Release 说明</a>
+  <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/tag/v0.6.54-beta">Release 说明</a>
   ·
   <a href="CHANGELOG.md">更新日志</a>
 </p>
@@ -65,28 +65,29 @@
 
 ---
 
-## 当前版本：v0.6.53 Beta
+## 当前版本：v0.6.54 Beta
 
 | 资源 | 链接 |
 | --- | --- |
 | **推荐下载（Latest）** | [Releases / latest](https://github.com/hhuhuwang-gif/GestureClip.App/releases/latest) |
-| 安装包 | [GestureClip-Setup-v0.6.53-beta-win-x64.zip](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.53-beta/GestureClip-Setup-v0.6.53-beta-win-x64.zip) |
-| 便携包 | [GestureClip-v0.6.53-beta-win-x64.zip](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.53-beta/GestureClip-v0.6.53-beta-win-x64.zip) |
-| 校验文件 | [SHA256SUMS.txt](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.53-beta/SHA256SUMS.txt) |
+| 安装包 | [GestureClip-Setup-v0.6.54-beta-win-x64.zip](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.54-beta/GestureClip-Setup-v0.6.54-beta-win-x64.zip) |
+| 便携包 | [GestureClip-v0.6.54-beta-win-x64.zip](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.54-beta/GestureClip-v0.6.54-beta-win-x64.zip) |
+| 校验文件 | [SHA256SUMS.txt](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.54-beta/SHA256SUMS.txt) |
 | 历史版本 | 旧版在 Releases 里标记为 **Pre-release**，默认请用 Latest |
 
-### 本版亮点（v0.6.53）
+### 本版亮点（v0.6.54）
 
-- **任意页面截图**：新增区域截图（默认 `Ctrl + Shift + PrintScreen`，冲突时回退 `Ctrl + Alt + PrintScreen`）、窗口截图与滚动长截图；全屏覆盖层拖拽框选后显示操作条，可选「完成 / 长截图 / 重选区域 / 窗口截图 / 取消」，`Enter` 完成，单击直接捕获光标窗口，`Esc` 或右键取消；结果写入剪贴板并进入历史。设置页、托盘菜单和手势动作均可触发。
-- **滚动长截图与手动回退**：自动向下滚动并拼接（最多 30 帧、最大高度 16000 px）；自动滚动无位移或无法拼接时提供“继续截图 / 完成保存 / 取消”手动回退，取消不写入剪贴板，已截内容不丢失。硬件加速、DRM、无限滚动或动态内容窗口可能失败，可改用手动分段或 `Win + Shift + S`。
-- **数据库异常提示更明确**：启动与维护页区分数据库损坏、只读/权限不足、磁盘满、占用和迁移失败并给出路径与处理建议；不会自动删除或覆盖数据库，失败的迁移已回滚。
-- **图片剪贴板与缩略图修复**：同一图片的原始 Base64、`data:` URI 与带换行形式复用同一缩略图缓存，避免重复解码；修复窄而高的超大 PNG 压缩失败。
-- **设置页可访问性与空状态**：标题栏按钮、热键输入/录制按钮、方向按钮、隐私页字段与行内操作、诊断/关于控件补充读屏名称；智能粘贴、工作区与屏蔽名单列表为空时显示说明。
-- **隐私与文档一致性**：诊断包说明明确仅包含 `diagnostics.txt` 与 `logs/manifest.txt`，不含数据库、图片原图或原始日志；README、HELP、KNOWN_ISSUES、ROADMAP、BETA_TEST 与回归清单同步更新。
+- **图片 OCR 一键取字**：剪贴板图片记录显示本机 OCR 文字摘要；右键「复制图片中的文字（OCR）」复制识别文字，多选图片可合并复制，纯本地识别不上传。
+- **多选合并为新剪贴板记录**：多选至少两条文本记录 → 右键「合并为新记录（按顺序，保留原记录）」，按顺序用换行合并成一条新的普通文本历史记录，原记录不变。
+- **文本差异对比**：多选恰好两条文本记录 → 右键「对比文本差异」，在本机窗口按行显示新增/删除/相同与行号及统计，可一键「复制差异结果」；每侧上限 2000 行或 20 万字符。
+- **导出 Markdown 汇总**：多选记录 → 右键「导出选中为 Markdown 汇总」，生成 `.md`（图片使用本机 OCR 文字），保存到本机 `exports` 目录并复制到剪贴板。
+- **快捷动作收藏、最近使用与拼音搜索**：快捷动作面板每个动作可点 ☆/★ 收藏并置顶；执行成功的动作自动进入「最近使用」（最多 8 条）；搜索支持拼音首字母（如 `qcsw` 命中「去除首尾空格」）。收藏与最近只存本机设置。
+- **启动与大历史提速**：设置页维护数据改为后台读取，启动中位 2451→1697 ms（-30.8%）；大历史（10000 条文本 + 1000 张图片）拼音首搜中位 141.1→80.8 ms（-42.7%），P95 162.6→113.6 ms。
+- **截图选区操作条与长截图修复**：区域截图框选后显示操作条（完成 Enter / 长截图 / 重选区域 / 窗口截图 / 取消）；滚动长截图在白底稀疏文字页面不再误判为“无位移”。
 
-v0.6.52 引入的维护操作串行化、自动备份加固、配置包/常用语/宏/数据库维护边界修复与重启更新失败保护全部保留。
+v0.6.53 引入的区域/窗口/滚动长截图、数据库异常提示、图片缩略图修复、设置页可访问性与隐私/文档一致性全部保留。
 
-详见 [v0.6.53 Release 说明](docs/github-release-v0.6.53-beta.md)。
+详见 [v0.6.54 Release 说明](docs/github-release-v0.6.54-beta.md)。
 
 ### 延续功能（v0.6.45）
 
@@ -263,7 +264,7 @@ v0.6.37 起历史再复制会统一写成纯文本；也可用「复制为纯文
 程序会分别提示网络错误与 SHA-256 完整性错误；网络不可用时仍可到 [Latest](https://github.com/hhuhuwang-gif/GestureClip.App/releases/latest) 手动下载。
 
 **为什么 GitHub 上还有很多旧版本？**  
-历史包仍保留下载；已标为 Pre-release。日常请只用 **Latest = v0.6.53 Beta**。
+历史包仍保留下载；已标为 Pre-release。日常请只用 **Latest = v0.6.54 Beta**。
 
 ---
 

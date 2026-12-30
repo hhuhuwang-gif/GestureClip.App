@@ -98,7 +98,11 @@ public sealed class SettingsAccessibilityContractTests
         var search = ReadRepositoryFile("src", "GestureClip.App", "SettingsWindow.Search.cs");
         var navigation = ReadRepositoryFile("src", "GestureClip.App", "SettingsWindow.Navigation.cs");
 
-        Assert.Contains("本次更新 · v0.6.53 新功能", xaml);
+        Assert.Contains("本次更新 · v0.6.54 新功能", xaml);
+        Assert.Contains("对比文本差异", xaml);
+        Assert.Contains("合并为新记录（按顺序，保留原记录）", xaml);
+        Assert.Contains("复制图片中的文字（OCR）", xaml);
+        Assert.Contains("最近使用", xaml);
         Assert.Contains("设置 → 剪贴板 → 截图", xaml);
         Assert.Contains("Tag=\"screenshot\"", xaml);
         Assert.Contains("ScreenshotFeatureCard", xaml);
