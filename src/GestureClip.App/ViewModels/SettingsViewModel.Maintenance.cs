@@ -632,7 +632,10 @@ public sealed partial class SettingsViewModel
     {
         try
         {
-            var items = await _clipboardService.GetAllAsync(CancellationToken.None);
+            // Reading the entire clipboard history (full text + thumbnails) can take hundreds of
+            // milliseconds on large databases. Keep that I/O off the UI thread; the continuation
+            // resumes on the captured context so collection updates still happen on the UI thread.
+            var items = await Task.Run(() => _clipboardService.GetAllAsync(CancellationToken.None));
             _allSnippetItems.Clear();
             foreach (var item in items
                          .Where(item => item.IsText && item.IsFavorite && !string.IsNullOrWhiteSpace(item.TextContent))
@@ -796,7 +799,8 @@ public sealed partial class SettingsViewModel
 
     private async Task RefreshDatabaseSnapshotAsync()
     {
-        if (_databaseMaintenanceService is null)
+        var maintenanceService = _databaseMaintenanceService;
+        if (maintenanceService is null)
         {
             DatabaseSummaryText = "当前环境未提供数据库维护服务。";
             return;
@@ -804,7 +808,7 @@ public sealed partial class SettingsViewModel
 
         try
         {
-            var snapshot = await _databaseMaintenanceService.GetSnapshotAsync(CancellationToken.None);
+            var snapshot = await Task.Run(() => maintenanceService.GetSnapshotAsync(CancellationToken.None));
             DatabaseSummaryText =
                 $"数据库 {FormatByteSize(snapshot.DatabaseBytes)} · WAL {FormatByteSize(snapshot.WalBytes)} · 可回收约 {FormatByteSize(snapshot.FreeBytes)}（空闲页 {snapshot.FreelistCount}） · 剪贴板记录 {snapshot.ClipboardItemCount} 条";
         }

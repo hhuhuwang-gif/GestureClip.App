@@ -916,6 +916,19 @@ public sealed class SettingsViewModelTests
         Assert.Equal("1,2,3,4,5", viewModel.WorkstationWorkdays);
     }
     [Fact]
+    public async Task Maintenance_load_reads_clipboard_history_off_constructing_thread()
+    {
+        var clipboardService = new FakeClipboardService();
+        var constructingThreadId = Environment.CurrentManagedThreadId;
+        var viewModel = CreateViewModel(clipboardService: clipboardService);
+
+        await WaitForAsync(() => clipboardService.GetAllThreadId is not null);
+
+        Assert.NotEqual(constructingThreadId, clipboardService.GetAllThreadId);
+        Assert.NotNull(viewModel.SnippetLibraryStatusText);
+    }
+
+    [Fact]
     public async Task Maintenance_commands_are_mutually_exclusive_and_busy_flag_resets()
     {
         var gate = new TaskCompletionSource<DatabaseMaintenanceResult>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -1362,6 +1375,8 @@ public sealed class SettingsViewModelTests
 
     private sealed class FakeClipboardService : Support.UnsupportedClipboardSearchIndex, IClipboardService
     {
+        public int? GetAllThreadId { get; private set; }
+
         public bool IsCaptureEnabled => true;
         public DateTimeOffset? SuppressCaptureUntil => null;
         public void SuppressCaptureFor(TimeSpan duration) { }
@@ -1376,6 +1391,12 @@ public sealed class SettingsViewModelTests
         public Task<int> DeleteItemsAsync(IReadOnlyList<Guid> ids, CancellationToken cancellationToken) => Task.FromResult(ids.Count);
         public Task SetPinnedAsync(Guid id, bool isPinned, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task SetFavoriteAsync(Guid id, bool isFavorite, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<IReadOnlyList<ClipboardItem>> GetAllAsync(CancellationToken cancellationToken)
+        {
+            GetAllThreadId = Environment.CurrentManagedThreadId;
+            return Task.FromResult<IReadOnlyList<ClipboardItem>>([]);
+        }
     }
 
     private sealed class FakeClipboardWriter : IClipboardWriter
