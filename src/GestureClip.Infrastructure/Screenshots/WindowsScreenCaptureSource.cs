@@ -11,6 +11,7 @@ namespace GestureClip.Infrastructure.Screenshots;
 
 public sealed class WindowsScreenCaptureSource : IScreenCaptureSource
 {
+    private const int BytesPerPixel = 4;
     private const int SmXVirtualScreen = 76;
     private const int SmYVirtualScreen = 77;
     private const int SmCxVirtualScreen = 78;
@@ -90,6 +91,75 @@ public sealed class WindowsScreenCaptureSource : IScreenCaptureSource
         }
     }
 
+    public byte[]? CaptureBgra(ScreenshotRect bounds, out int width, out int height)
+    {
+        width = 0;
+        height = 0;
+        if (bounds.IsEmpty)
+        {
+            return null;
+        }
+
+        try
+        {
+            using var bitmap = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format32bppArgb);
+            using (var graphics = Graphics.FromImage(bitmap))
+            {
+                graphics.CopyFromScreen(
+                    bounds.X,
+                    bounds.Y,
+                    0,
+                    0,
+                    new Size(bounds.Width, bounds.Height),
+                    CopyPixelOperation.SourceCopy);
+            }
+
+            var stride = bounds.Width * BytesPerPixel;
+            var data = bitmap.LockBits(
+                new Rectangle(0, 0, bounds.Width, bounds.Height),
+                ImageLockMode.ReadOnly,
+                PixelFormat.Format32bppArgb);
+            try
+            {
+                var pixels = new byte[stride * bounds.Height];
+                if (data.Stride == stride)
+                {
+                    Marshal.Copy(data.Scan0, pixels, 0, pixels.Length);
+                }
+                else
+                {
+                    for (var y = 0; y < bounds.Height; y++)
+                    {
+                        Marshal.Copy(
+                            IntPtr.Add(data.Scan0, y * data.Stride),
+                            pixels,
+                            y * stride,
+                            stride);
+                    }
+                }
+
+                width = bounds.Width;
+                height = bounds.Height;
+                return pixels;
+            }
+            finally
+            {
+                bitmap.UnlockBits(data);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Raw screen capture failed. X={X} Y={Y} Width={Width} Height={Height}",
+                bounds.X,
+                bounds.Y,
+                bounds.Width,
+                bounds.Height);
+            return null;
+        }
+    }
+
     public ScreenshotRect? FindWindowAtCursor()
     {
         if (!GetCursorPos(out var cursor))
@@ -125,6 +195,80 @@ public sealed class WindowsScreenCaptureSource : IScreenCaptureSource
         }, IntPtr.Zero);
 
         return found;
+    }
+
+    public bool ActivateWindowAt(int x, int y)
+    {
+        try
+        {
+            var point = new Point { X = x, Y = y };
+            var hwnd = WindowFromPoint(point);
+            if (hwnd == IntPtr.Zero)
+            {
+                return false;
+            }
+
+            var root = GetAncestor(hwnd, GaRoot);
+            if (root != IntPtr.Zero)
+            {
+                hwnd = root;
+            }
+
+            GetWindowThreadProcessId(hwnd, out var processId);
+            if (processId == Environment.ProcessId)
+            {
+                _logger.LogDebug("Wheel target belongs to GestureClip; skipping foreground activation. X={X} Y={Y}", x, y);
+                return false;
+            }
+
+            if (GetForegroundWindow() == hwnd)
+            {
+                return true;
+            }
+
+            if (SetForegroundWindow(hwnd))
+            {
+                return true;
+            }
+
+            // Windows blocks SetForegroundWindow from a background process. Attach to
+            // the current foreground thread's input queue and retry so the wheel input
+            // below goes to the window under the selection instead of our own window.
+            var foreground = GetForegroundWindow();
+            var foregroundThread = foreground == IntPtr.Zero
+                ? 0
+                : GetWindowThreadProcessId(foreground, out _);
+            var currentThread = GetCurrentThreadId();
+            var attached = foregroundThread != 0 &&
+                           foregroundThread != currentThread &&
+                           AttachThreadInput(currentThread, foregroundThread, true);
+            try
+            {
+                BringWindowToTop(hwnd);
+                if (SetForegroundWindow(hwnd))
+                {
+                    return true;
+                }
+            }
+            finally
+            {
+                if (attached)
+                {
+                    AttachThreadInput(currentThread, foregroundThread, false);
+                }
+            }
+
+            _logger.LogDebug(
+                "Could not bring the window under the selection to the foreground. X={X} Y={Y}",
+                x,
+                y);
+            return false;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Activating window at point failed. X={X} Y={Y}", x, y);
+            return false;
+        }
     }
 
     private static bool IsCandidateWindow(IntPtr hwnd, int selfProcessId)
@@ -193,8 +337,31 @@ public sealed class WindowsScreenCaptureSource : IScreenCaptureSource
         public int Bottom;
     }
 
+    private const uint GaRoot = 2;
+
     [DllImport("user32.dll")]
     private static extern int GetSystemMetrics(int index);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr WindowFromPoint(Point point);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool attach);
+
+    [DllImport("user32.dll")]
+    private static extern bool BringWindowToTop(IntPtr hwnd);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool GetCursorPos(out Point point);

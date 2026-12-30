@@ -48,11 +48,18 @@ public sealed class RightClickSynthesizer : IRightClickSynthesizer
     public void SynthesizeWheel(int delta, int x, int y)
     {
         MouseHookNativeMethods.SetCursorPos(x, y);
-        var wheelDelta = delta >= 0 ? WheelDelta : -WheelDelta;
-        var inputs = new[]
+        if (delta == 0)
         {
-            MouseInput(MouseEventWheel, unchecked((uint)wheelDelta))
-        };
+            return;
+        }
+
+        var notchCount = Math.Clamp(Math.Abs(delta) / WheelDelta, 1, 12);
+        var wheelDelta = delta > 0 ? WheelDelta : -WheelDelta;
+        var inputs = new MouseHookNativeMethods.INPUT[notchCount];
+        for (var i = 0; i < notchCount; i++)
+        {
+            inputs[i] = MouseInput(MouseEventWheel, unchecked((uint)wheelDelta));
+        }
 
         MouseHookNativeMethods.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<MouseHookNativeMethods.INPUT>());
     }

@@ -89,6 +89,38 @@ public sealed class ScreenshotCaptureServiceTests
     }
 
     [Fact]
+    public async Task CaptureRegion_when_toolbar_chooses_long_enters_long_flow_from_selection()
+    {
+        var png = CreatePng(4, 4);
+        var source = new FakeCaptureSource { VirtualBounds = new ScreenshotRect(0, 0, 4, 4), FullPng = png };
+        var selector = new FakeSelector
+        {
+            Selection = new ScreenshotRect(1, 1, 2, 2),
+            Action = ScreenshotSelectionAction.Long
+        };
+        var writer = new FakeClipboardWriter();
+        var wheel = new FakeWheelSynthesizer();
+        var prompt = new FakeScrollPrompt { Decision = ManualScrollDecision.Finish };
+        var service = new ScreenshotCaptureService(
+            source,
+            selector,
+            writer,
+            prompt,
+            wheel,
+            NullLogger<ScreenshotCaptureService>.Instance,
+            TimeSpan.Zero);
+
+        var ok = await service.CaptureRegionAsync();
+
+        Assert.True(ok);
+        Assert.Single(wheel.Calls);
+        Assert.Single(prompt.Calls);
+        var written = Assert.Single(writer.Images);
+        var bytes = Convert.FromBase64String(written);
+        Assert.Equal((2, 2), ScreenshotPngTools.TryGetPixelSize(bytes));
+    }
+
+    [Fact]
     public async Task Clipboard_failure_returns_false_and_releases_busy_guard()
     {
         var source = new FakeCaptureSource { VirtualBounds = new ScreenshotRect(0, 0, 4, 4), FullPng = CreatePng(4, 4) };
@@ -118,15 +150,23 @@ public sealed class ScreenshotCaptureServiceTests
 
     private sealed class FakeScrollPrompt : IScrollScreenshotPrompt
     {
+        public ManualScrollDecision Decision { get; set; } = ManualScrollDecision.Finish;
+        public List<(int Frames, int Height)> Calls { get; } = [];
+
         public Task<ManualScrollDecision> PromptAsync(
             int capturedFrames,
             int currentHeight,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(ManualScrollDecision.Finish);
+            CancellationToken cancellationToken = default)
+        {
+            Calls.Add((capturedFrames, currentHeight));
+            return Task.FromResult(Decision);
+        }
     }
 
     private sealed class FakeWheelSynthesizer : IRightClickSynthesizer
     {
+        public List<(int Delta, int X, int Y)> Calls { get; } = [];
+
         public void SynthesizeRightClick(int x, int y)
         {
         }
@@ -137,6 +177,7 @@ public sealed class ScreenshotCaptureServiceTests
 
         public void SynthesizeWheel(int delta, int x, int y)
         {
+            Calls.Add((delta, x, y));
         }
     }
 
@@ -186,11 +227,12 @@ public sealed class ScreenshotCaptureServiceTests
     private sealed class FakeSelector : IScreenshotRegionSelector
     {
         public ScreenshotRect? Selection { get; set; }
+        public ScreenshotSelectionAction Action { get; set; } = ScreenshotSelectionAction.Finish;
         public byte[]? LastFullPng { get; private set; }
         public ScreenshotRect LastVirtualScreen { get; private set; }
         public int CallCount { get; private set; }
 
-        public Task<ScreenshotRect?> SelectRegionAsync(
+        public Task<ScreenshotSelectionResult?> SelectRegionAsync(
             byte[] fullScreenshotPng,
             ScreenshotRect virtualScreen,
             CancellationToken cancellationToken = default)
@@ -198,7 +240,10 @@ public sealed class ScreenshotCaptureServiceTests
             CallCount++;
             LastFullPng = fullScreenshotPng;
             LastVirtualScreen = virtualScreen;
-            return Task.FromResult(Selection);
+            ScreenshotSelectionResult? result = Selection is { } rect
+                ? new ScreenshotSelectionResult(rect, Action)
+                : null;
+            return Task.FromResult(result);
         }
     }
 

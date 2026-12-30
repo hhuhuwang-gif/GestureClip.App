@@ -10,6 +10,13 @@ public sealed class ScreenshotCaptureService : IScreenshotService
     private const int LongScreenshotMaxFrames = 30;
     private const int LongScreenshotMaxHeight = LongScreenshotStitcher.DefaultMaxHeight;
     private const int WheelScrollDownDelta = -120;
+    private const int AutoScrollDuplicateRetries = 3;
+    private const double ScrollFractionOfViewport = 0.35;
+    private const int MaxWheelNotchesPerFrame = 8;
+    private const int MaxSettlePolls = 5;
+    private static readonly TimeSpan SettlePollInterval = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan ManualCaptureSettleDelay = TimeSpan.FromMilliseconds(150);
+    private static readonly TimeSpan ActivationSettleDelay = TimeSpan.FromMilliseconds(80);
 
     private readonly IScreenCaptureSource _captureSource;
     private readonly IScreenshotRegionSelector _regionSelector;
@@ -35,7 +42,7 @@ public sealed class ScreenshotCaptureService : IScreenshotService
         _scrollPrompt = scrollPrompt;
         _wheelSynthesizer = wheelSynthesizer;
         _logger = logger;
-        _scrollSettleDelay = scrollSettleDelay ?? TimeSpan.FromMilliseconds(250);
+        _scrollSettleDelay = scrollSettleDelay ?? TimeSpan.FromMilliseconds(300);
     }
 
     public async Task<bool> CaptureRegionAsync(CancellationToken cancellationToken = default)
@@ -66,21 +73,33 @@ public sealed class ScreenshotCaptureService : IScreenshotService
                 fullPng,
                 virtualScreen,
                 cancellationToken);
-            if (selection is null || selection.Value.IsEmpty)
+            if (selection is null || selection.Region.IsEmpty)
             {
                 return false;
             }
 
-            var pixelSize = ScreenshotPngTools.TryGetPixelSize(fullPng);
-            var bitmapWidth = pixelSize?.Width ?? virtualScreen.Width;
-            var bitmapHeight = pixelSize?.Height ?? virtualScreen.Height;
-            var cropRect = ScreenshotGeometry.Clamp(
-                selection.Value,
-                new ScreenshotRect(0, 0, bitmapWidth, bitmapHeight));
-            if (cropRect.IsEmpty)
+            if (!TryResolveSelectionBitmap(
+                    fullPng,
+                    virtualScreen,
+                    selection.Region,
+                    out var cropRect,
+                    out var bitmapWidth,
+                    out var bitmapHeight))
             {
                 _logger.LogWarning("Region screenshot selection was outside the captured image.");
                 return false;
+            }
+
+            if (selection.Action == ScreenshotSelectionAction.Long)
+            {
+                var longResult = await CaptureLongFromSelectionAsync(
+                    fullPng,
+                    virtualScreen,
+                    cropRect,
+                    bitmapWidth,
+                    bitmapHeight,
+                    cancellationToken);
+                return longResult.Succeeded;
             }
 
             var croppedPng = ScreenshotPngTools.CropToPng(fullPng, cropRect);
@@ -175,125 +194,37 @@ public sealed class ScreenshotCaptureService : IScreenshotService
             }
 
             var selection = await _regionSelector.SelectRegionAsync(fullPng, virtualScreen, cancellationToken);
-            if (selection is null || selection.Value.IsEmpty)
+            if (selection is null || selection.Region.IsEmpty)
             {
                 return LongCancelled();
             }
 
-            var pixelSize = ScreenshotPngTools.TryGetPixelSize(fullPng);
-            var bitmapWidth = pixelSize?.Width ?? virtualScreen.Width;
-            var bitmapHeight = pixelSize?.Height ?? virtualScreen.Height;
-            var selectionBitmap = ScreenshotGeometry.Clamp(
-                selection.Value,
-                new ScreenshotRect(0, 0, bitmapWidth, bitmapHeight));
-            if (selectionBitmap.IsEmpty)
+            if (!TryResolveSelectionBitmap(
+                    fullPng,
+                    virtualScreen,
+                    selection.Region,
+                    out var selectionBitmap,
+                    out var bitmapWidth,
+                    out var bitmapHeight))
             {
                 return LongFailed();
             }
 
-            var targetScreen = ScreenshotGeometry.MapBitmapRectToScreenRect(
-                selectionBitmap,
+            if (selection.Action == ScreenshotSelectionAction.Finish)
+            {
+                return await CaptureSingleFromSelectionAsync(
+                    fullPng,
+                    selectionBitmap,
+                    cancellationToken);
+            }
+
+            return await CaptureLongFromSelectionAsync(
+                fullPng,
                 virtualScreen,
+                selectionBitmap,
                 bitmapWidth,
-                bitmapHeight);
-            if (targetScreen.IsEmpty)
-            {
-                _logger.LogWarning("Long screenshot selection could not be mapped to screen coordinates.");
-                return LongFailed();
-            }
-
-            var firstPng = ScreenshotPngTools.CropToPng(fullPng, selectionBitmap);
-            if (firstPng is null || firstPng.Length == 0)
-            {
-                return LongFailed();
-            }
-
-            var stitcher = LongScreenshotStitcher.TryCreate(firstPng, LongScreenshotMaxHeight);
-            if (stitcher is null)
-            {
-                return LongFailed();
-            }
-
-            var centerX = targetScreen.X + targetScreen.Width / 2;
-            var centerY = targetScreen.Y + targetScreen.Height / 2;
-            var manualMode = false;
-
-            while (true)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                if (stitcher.ReachedMaxHeight)
-                {
-                    return await FinishLongAsync(stitcher, LongScreenshotEndReason.MaxHeightReached, cancellationToken);
-                }
-
-                if (stitcher.FrameCount >= LongScreenshotMaxFrames)
-                {
-                    return await FinishLongAsync(stitcher, LongScreenshotEndReason.Completed, cancellationToken);
-                }
-
-                byte[]? nextPng;
-                if (manualMode)
-                {
-                    var decision = await _scrollPrompt.PromptAsync(
-                        stitcher.FrameCount,
-                        stitcher.Height,
-                        cancellationToken);
-                    if (decision == ManualScrollDecision.Cancel)
-                    {
-                        return LongCancelled();
-                    }
-
-                    if (decision == ManualScrollDecision.Finish)
-                    {
-                        return await FinishLongAsync(stitcher, LongScreenshotEndReason.Completed, cancellationToken);
-                    }
-
-                    nextPng = _captureSource.CapturePng(targetScreen);
-                }
-                else
-                {
-                    _wheelSynthesizer.SynthesizeWheel(WheelScrollDownDelta, centerX, centerY);
-                    await Task.Delay(_scrollSettleDelay, cancellationToken);
-                    nextPng = _captureSource.CapturePng(targetScreen);
-                }
-
-                if (nextPng is null || nextPng.Length == 0)
-                {
-                    _logger.LogWarning(
-                        manualMode
-                            ? "Manual long screenshot frame capture failed; keeping captured content and prompting again."
-                            : "Long screenshot frame capture failed; switching to manual fallback.");
-                    manualMode = true;
-                    continue;
-                }
-
-                var outcome = stitcher.Append(nextPng);
-                switch (outcome)
-                {
-                    case LongScreenshotAppendOutcome.Appended:
-                        continue;
-
-                    case LongScreenshotAppendOutcome.MaxHeightReached:
-                        return await FinishLongAsync(stitcher, LongScreenshotEndReason.MaxHeightReached, cancellationToken);
-
-                    case LongScreenshotAppendOutcome.NoOverlap:
-                    case LongScreenshotAppendOutcome.InvalidFrame:
-                        _logger.LogInformation("Long screenshot could not match the next frame; switching to manual fallback.");
-                        manualMode = true;
-                        continue;
-
-                    case LongScreenshotAppendOutcome.Duplicate:
-                        if (!manualMode && stitcher.FrameCount == 1)
-                        {
-                            _logger.LogInformation("Automatic scroll produced no movement; switching to manual fallback.");
-                            manualMode = true;
-                            continue;
-                        }
-
-                        return await FinishLongAsync(stitcher, LongScreenshotEndReason.NoNewContent, cancellationToken);
-                }
-            }
+                bitmapHeight,
+                cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -309,6 +240,278 @@ public sealed class ScreenshotCaptureService : IScreenshotService
             Volatile.Write(ref _busy, 0);
         }
     }
+
+    private static bool TryResolveSelectionBitmap(
+        byte[] fullPng,
+        ScreenshotRect virtualScreen,
+        ScreenshotRect selection,
+        out ScreenshotRect bitmapRect,
+        out int bitmapWidth,
+        out int bitmapHeight)
+    {
+        var pixelSize = ScreenshotPngTools.TryGetPixelSize(fullPng);
+        bitmapWidth = pixelSize?.Width ?? virtualScreen.Width;
+        bitmapHeight = pixelSize?.Height ?? virtualScreen.Height;
+        bitmapRect = ScreenshotGeometry.Clamp(
+            selection,
+            new ScreenshotRect(0, 0, bitmapWidth, bitmapHeight));
+        return !bitmapRect.IsEmpty;
+    }
+
+    private async Task<LongScreenshotResult> CaptureSingleFromSelectionAsync(
+        byte[] fullPng,
+        ScreenshotRect selectionBitmap,
+        CancellationToken cancellationToken)
+    {
+        var png = ScreenshotPngTools.CropToPng(fullPng, selectionBitmap);
+        if (png is null || png.Length == 0)
+        {
+            return LongFailed();
+        }
+
+        await WriteToClipboardAsync(png, cancellationToken);
+        return new LongScreenshotResult(
+            LongScreenshotEndReason.Completed,
+            png,
+            1,
+            selectionBitmap.Width,
+            selectionBitmap.Height);
+    }
+
+    private async Task<LongScreenshotResult> CaptureLongFromSelectionAsync(
+        byte[] fullPng,
+        ScreenshotRect virtualScreen,
+        ScreenshotRect selectionBitmap,
+        int bitmapWidth,
+        int bitmapHeight,
+        CancellationToken cancellationToken)
+    {
+        var targetScreen = ScreenshotGeometry.MapBitmapRectToScreenRect(
+            selectionBitmap,
+            virtualScreen,
+            bitmapWidth,
+            bitmapHeight);
+        if (targetScreen.IsEmpty)
+        {
+            _logger.LogWarning("Long screenshot selection could not be mapped to screen coordinates.");
+            return LongFailed();
+        }
+
+        var firstPng = ScreenshotPngTools.CropToPng(fullPng, selectionBitmap);
+        if (firstPng is null || firstPng.Length == 0)
+        {
+            return LongFailed();
+        }
+
+        var stitcher = LongScreenshotStitcher.TryCreate(firstPng, LongScreenshotMaxHeight);
+        if (stitcher is null)
+        {
+            return LongFailed();
+        }
+
+        var centerX = targetScreen.X + targetScreen.Width / 2;
+        var centerY = targetScreen.Y + targetScreen.Height / 2;
+        var manualMode = false;
+        var activatedTarget = false;
+        var scrollNotches = Math.Clamp(
+            (int)Math.Round(targetScreen.Height * ScrollFractionOfViewport / 100.0, MidpointRounding.AwayFromZero),
+            1,
+            MaxWheelNotchesPerFrame);
+
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (stitcher.ReachedMaxHeight)
+            {
+                return await FinishLongAsync(stitcher, LongScreenshotEndReason.MaxHeightReached, cancellationToken);
+            }
+
+            if (stitcher.FrameCount >= LongScreenshotMaxFrames)
+            {
+                return await FinishLongAsync(stitcher, LongScreenshotEndReason.Completed, cancellationToken);
+            }
+
+            CapturedFrame? nextFrame;
+            if (manualMode)
+            {
+                var decision = await _scrollPrompt.PromptAsync(
+                    stitcher.FrameCount,
+                    stitcher.Height,
+                    cancellationToken);
+                if (decision == ManualScrollDecision.Cancel)
+                {
+                    return LongCancelled();
+                }
+
+                if (decision == ManualScrollDecision.Finish)
+                {
+                    return await FinishLongAsync(stitcher, LongScreenshotEndReason.Completed, cancellationToken);
+                }
+
+                var manualDelay = _scrollSettleDelay > TimeSpan.Zero
+                    ? ManualCaptureSettleDelay
+                    : TimeSpan.Zero;
+                nextFrame = await CaptureSettledAsync(targetScreen, manualDelay, cancellationToken);
+            }
+            else
+            {
+                if (!activatedTarget)
+                {
+                    activatedTarget = true;
+                    var activated = _captureSource.ActivateWindowAt(centerX, centerY);
+                    _logger.LogDebug(
+                        "Long screenshot auto scroll target activation. Activated={Activated} X={X} Y={Y}",
+                        activated,
+                        centerX,
+                        centerY);
+                    if (!activated)
+                    {
+                        _logger.LogInformation(
+                            "Long screenshot could not activate the window under the selection; automatic scrolling may not move.");
+                    }
+
+                    var focusDelay = _scrollSettleDelay > TimeSpan.Zero
+                        ? ActivationSettleDelay
+                        : TimeSpan.Zero;
+                    if (focusDelay > TimeSpan.Zero)
+                    {
+                        await Task.Delay(focusDelay, cancellationToken);
+                    }
+                }
+
+                _wheelSynthesizer.SynthesizeWheel(WheelScrollDownDelta * scrollNotches, centerX, centerY);
+                nextFrame = await CaptureSettledAsync(targetScreen, _scrollSettleDelay, cancellationToken);
+            }
+
+            if (nextFrame is null || nextFrame.Value.Data.Length == 0)
+            {
+                _logger.LogWarning(
+                    manualMode
+                        ? "Manual long screenshot frame capture failed; keeping captured content and prompting again."
+                        : "Long screenshot frame capture failed; switching to manual fallback.");
+                manualMode = true;
+                continue;
+            }
+
+            var outcome = AppendFrame(stitcher, nextFrame.Value);
+            _logger.LogDebug(
+                "Long screenshot frame attempt. Manual={Manual} Frame={Frame} Height={Height} Outcome={Outcome}",
+                manualMode,
+                stitcher.FrameCount,
+                stitcher.Height,
+                outcome);
+            if (outcome == LongScreenshotAppendOutcome.Duplicate && !manualMode)
+            {
+                // Smooth scrolling or slow pages may not finish moving within the first
+                // settle delay; wait a bit longer before concluding the page stopped.
+                for (var attempt = 0; attempt < AutoScrollDuplicateRetries; attempt++)
+                {
+                    await Task.Delay(_scrollSettleDelay, cancellationToken);
+                    var retryFrame = CaptureFrame(targetScreen);
+                    if (retryFrame is null || retryFrame.Value.Data.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    outcome = AppendFrame(stitcher, retryFrame.Value);
+                    if (outcome != LongScreenshotAppendOutcome.Duplicate)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            switch (outcome)
+            {
+                case LongScreenshotAppendOutcome.Appended:
+                    continue;
+
+                case LongScreenshotAppendOutcome.MaxHeightReached:
+                    return await FinishLongAsync(stitcher, LongScreenshotEndReason.MaxHeightReached, cancellationToken);
+
+                case LongScreenshotAppendOutcome.NoOverlap:
+                case LongScreenshotAppendOutcome.InvalidFrame:
+                    _logger.LogInformation("Long screenshot could not match the next frame; switching to manual fallback.");
+                    manualMode = true;
+                    continue;
+
+                case LongScreenshotAppendOutcome.Duplicate:
+                    if (!manualMode && stitcher.FrameCount == 1)
+                    {
+                        _logger.LogInformation("Automatic scroll produced no movement; switching to manual fallback.");
+                        manualMode = true;
+                        continue;
+                    }
+
+                    return await FinishLongAsync(stitcher, LongScreenshotEndReason.NoNewContent, cancellationToken);
+            }
+        }
+    }
+
+    private async Task<CapturedFrame?> CaptureSettledAsync(
+        ScreenshotRect bounds,
+        TimeSpan initialDelay,
+        CancellationToken cancellationToken)
+    {
+        if (initialDelay > TimeSpan.Zero)
+        {
+            await Task.Delay(initialDelay, cancellationToken);
+        }
+
+        var previous = CaptureFrame(bounds);
+        if (previous is null || previous.Value.Data.Length == 0 || initialDelay <= TimeSpan.Zero)
+        {
+            return previous;
+        }
+
+        // Smooth scrolling and window animations finish asynchronously; poll until two
+        // consecutive captures are identical (or give up after a bounded wait). Raw
+        // BGRA captures skip Png encode/decode on every poll.
+        var pollInterval = initialDelay < SettlePollInterval ? initialDelay : SettlePollInterval;
+        for (var poll = 0; poll < MaxSettlePolls; poll++)
+        {
+            await Task.Delay(pollInterval, cancellationToken);
+            var current = CaptureFrame(bounds);
+            if (current is null || current.Value.Data.Length == 0)
+            {
+                continue;
+            }
+
+            if (current.Value.IsRaw == previous.Value.IsRaw &&
+                current.Value.Data.AsSpan().SequenceEqual(previous.Value.Data))
+            {
+                return current;
+            }
+
+            previous = current;
+        }
+
+        return previous;
+    }
+
+    private CapturedFrame? CaptureFrame(ScreenshotRect bounds)
+    {
+        var raw = _captureSource.CaptureBgra(bounds, out var width, out var height);
+        if (raw is not null && raw.Length == width * height * 4 && width > 0 && height > 0)
+        {
+            return new CapturedFrame(raw, width, height, IsRaw: true);
+        }
+
+        var png = _captureSource.CapturePng(bounds);
+        return png is null || png.Length == 0
+            ? null
+            : new CapturedFrame(png, 0, 0, IsRaw: false);
+    }
+
+    private static LongScreenshotAppendOutcome AppendFrame(
+        LongScreenshotStitcher stitcher,
+        CapturedFrame frame) =>
+        frame.IsRaw
+            ? stitcher.AppendBgra(frame.Data, frame.Width, frame.Height)
+            : stitcher.Append(frame.Data);
+
+    private readonly record struct CapturedFrame(byte[] Data, int Width, int Height, bool IsRaw);
 
     private async Task<LongScreenshotResult> FinishLongAsync(
         LongScreenshotStitcher stitcher,

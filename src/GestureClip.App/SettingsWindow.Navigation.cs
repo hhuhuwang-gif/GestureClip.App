@@ -280,7 +280,15 @@ public partial class SettingsWindow
     {
         if (sender is FrameworkElement { Tag: string tag })
         {
-            NavigateToPage(tag);
+            if (tag == "screenshot")
+            {
+                NavigateToPage("clipboard", "SectionScreenshots");
+            }
+            else
+            {
+                NavigateToPage(tag);
+            }
+
             e.Handled = true;
         }
     }

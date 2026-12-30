@@ -13,7 +13,7 @@ public sealed class ScreenshotOverlaySelector : IScreenshotRegionSelector
         _captureSource = captureSource;
     }
 
-    public async Task<ScreenshotRect?> SelectRegionAsync(
+    public async Task<ScreenshotSelectionResult?> SelectRegionAsync(
         byte[] fullScreenshotPng,
         ScreenshotRect virtualScreen,
         CancellationToken cancellationToken = default)
@@ -24,16 +24,20 @@ public sealed class ScreenshotOverlaySelector : IScreenshotRegionSelector
 
         var result = await application.Dispatcher.InvokeAsync(() =>
         {
-            var window = new ScreenshotOverlayWindow(fullScreenshotPng);
+            var window = new ScreenshotOverlayWindow(
+                fullScreenshotPng,
+                virtualScreen,
+                _captureSource.FindWindowAtCursor);
             var accepted = window.ShowDialog() == true && !window.IsCancelled;
             if (!accepted)
             {
-                return new OverlayResult(null, false, window.BitmapWidth, window.BitmapHeight);
+                return new OverlayResult(null, false, ScreenshotSelectionAction.Finish, window.BitmapWidth, window.BitmapHeight);
             }
 
             return new OverlayResult(
                 window.SelectionInBitmapPixels,
                 window.IsWindowClick,
+                window.Action,
                 window.BitmapWidth,
                 window.BitmapHeight);
         }, DispatcherPriority.Normal).Task;
@@ -41,7 +45,7 @@ public sealed class ScreenshotOverlaySelector : IScreenshotRegionSelector
         cancellationToken.ThrowIfCancellationRequested();
         if (result.Selection is { IsEmpty: false } selection)
         {
-            return selection;
+            return new ScreenshotSelectionResult(selection, result.Action);
         }
 
         if (!result.IsWindowClick)
@@ -55,16 +59,20 @@ public sealed class ScreenshotOverlaySelector : IScreenshotRegionSelector
             return null;
         }
 
-        return ScreenshotGeometry.MapScreenRectToBitmap(
+        var mapped = ScreenshotGeometry.MapScreenRectToBitmap(
             windowRect.Value,
             virtualScreen,
             result.BitmapWidth,
             result.BitmapHeight);
+        return mapped.IsEmpty
+            ? null
+            : new ScreenshotSelectionResult(mapped, ScreenshotSelectionAction.Finish);
     }
 
     private sealed record OverlayResult(
         ScreenshotRect? Selection,
         bool IsWindowClick,
+        ScreenshotSelectionAction Action,
         int BitmapWidth,
         int BitmapHeight);
 }

@@ -91,6 +91,27 @@ public sealed class SettingsAccessibilityContractTests
         Assert.Contains("AutomationProperties.Name=\"步骤延迟毫秒\"", macro);
     }
 
+    [Fact]
+    public void Screenshot_settings_are_discoverable_from_home_search_and_whats_new()
+    {
+        var xaml = ReadRepositoryFile("src", "GestureClip.App", "SettingsWindow.xaml");
+        var search = ReadRepositoryFile("src", "GestureClip.App", "SettingsWindow.Search.cs");
+        var navigation = ReadRepositoryFile("src", "GestureClip.App", "SettingsWindow.Navigation.cs");
+
+        Assert.Contains("本次更新 · v0.6.53 新功能", xaml);
+        Assert.Contains("设置 → 剪贴板 → 截图", xaml);
+        Assert.Contains("Tag=\"screenshot\"", xaml);
+        Assert.Contains("ScreenshotFeatureCard", xaml);
+        Assert.Contains("NavigateToPage(\"clipboard\", \"SectionScreenshots\")", navigation);
+
+        Assert.Contains("SectionClipboardHotkeys", xaml);
+        Assert.Contains("\"clipboard\", \"SectionScreenshots\"", search);
+        Assert.Contains("new(\"区域截图\"", search);
+        Assert.Contains("new(\"窗口截图\"", search);
+        Assert.Contains("new(\"滚动长截图\"", search);
+        Assert.Contains("new(\"截图快捷键\"", search);
+    }
+
     private static string ReadRepositoryFile(params string[] segments)
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

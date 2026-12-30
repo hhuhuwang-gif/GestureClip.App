@@ -451,17 +451,17 @@
                                     ClipToBounds="True"
                                     HorizontalAlignment="Stretch"
                                     SnapsToDevicePixels="True">
-                                <Expander Header="本次更新 · 5 项新功能" Style="{StaticResource SettingsUpdateExpanderStyle}">
+                                <Expander Header="本次更新 · v0.6.53 新功能" Style="{StaticResource SettingsUpdateExpanderStyle}">
                                     <StackPanel>
-                                    <TextBlock Text="🖱 滚轮手势：按住右键滚滚轮 = 上一个 / 下一个标签页，滚一格切一次，松开不弹菜单。想换动作或关闭：设置 → 手势。"
+                                    <TextBlock Text="📸 截图：任意页面都能截。设置 → 剪贴板 → 截图 有「区域截图 / 窗口截图 / 滚动长截图」三个按钮；区域截图也可按默认热键 Ctrl + Shift + PrintScreen（被占用时回退 Ctrl + Alt + PrintScreen），在覆盖层拖拽框选后选区旁会出现操作条：完成（Enter）、长截图、重选区域、窗口截图、取消；不拖拽直接单击捕获鼠标所在窗口，Esc 或右键取消。截图结果会写入剪贴板历史。"
                                                Style="{StaticResource MutedTextStyle}" FontSize="13" LineHeight="20" TextWrapping="Wrap" Margin="0,0,0,8" />
-                                    <TextBlock Text="📋 剪贴板历史（Ctrl + `）右键新招：「以文件形式复制」把文字 / 图片变 .txt / .png 直接粘到文件夹；选中按 F2 就地编辑；「生成二维码」手机扫码带走（本机生成，不上传）。"
+                                    <TextBlock Text="📜 滚动长截图：自动向下滚动并拼接，最长 16000 px、最多 30 帧；自动滚动失败时按提示切入手动「继续 / 完成 / 取消」，也可改用 Win + Shift + S 或手动分段。硬件加速窗口、DRM 内容、无限滚动或动态内容可能失败。"
                                                Style="{StaticResource MutedTextStyle}" FontSize="13" LineHeight="20" TextWrapping="Wrap" Margin="0,0,0,8" />
-                                    <TextBlock Text="🐻 工位小熊：顶部新增距周末 / 节假日倒计时；「今日已赚」每秒跳动；离开电脑 5 分钟自动算休息（只看键鼠空闲，不看内容）；过点干活会显示加班账。"
+                                    <TextBlock Text="🗄 数据库异常提示：损坏、只读或权限不足、磁盘已满、被占用、迁移失败会分别说明原因与处理方式；不会自动删除数据库，只读或磁盘满时文件未被修改，迁移失败会自动回滚。"
                                                Style="{StaticResource MutedTextStyle}" FontSize="13" LineHeight="20" TextWrapping="Wrap" Margin="0,0,0,8" />
-                                    <TextBlock Text="📌 贴图置顶：剪贴板历史里的图片右键「贴到桌面」→ 置顶悬浮参考图（拖动移动 / 滚轮缩放 / 双击关闭），对照文档、抄数据神器。"
+                                    <TextBlock Text="♿ 设置页更易用：热键、方向按钮、隐私规则、诊断和更新开关等控件补齐可读名称；智能粘贴规则、前台工作区、屏蔽名单在为空时显示引导提示。"
                                                Style="{StaticResource MutedTextStyle}" FontSize="13" LineHeight="20" TextWrapping="Wrap" Margin="0,0,0,8" />
-                                    <TextBlock Text="🧸 迷你挂件：Hub 底部点「迷你挂件」→ 桌面常驻小胶囊，实时跳「已赚 + 下班倒计时」；右键可换成你自己的桌宠图（GIF 会动，可去 codex-pet.org 之类的桌宠站下载素材）。"
+                                    <TextBlock Text="🖼 图片显示与复制修复：剪贴板图片缩略图缓存可复用；32×8192 等窄高图片也能正常压缩并复制。"
                                                Style="{StaticResource MutedTextStyle}" FontSize="13" LineHeight="20" TextWrapping="Wrap" />
                                 </StackPanel>
                                 </Expander>
@@ -525,6 +525,19 @@
                                         <TextBlock Text="找回刚复制过的文字和图片。"
                                                    Style="{StaticResource MutedTextStyle}" Margin="0,6,0,0" FontSize="12" />
                                         <TextBlock Text="打开剪贴板页 →"
+                                                   Foreground="{DynamicResource BrushPrimaryBright}"
+                                                   FontSize="12" FontWeight="Medium" Margin="0,10,0,0" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="ScreenshotFeatureCard" Style="{StaticResource FeatureMapButtonStyle}"
+                                        Cursor="Hand" Tag="screenshot"
+                                        Click="FeatureMapCard_Click"
+                                        ToolTip="前往截图设置">
+                                    <StackPanel>
+                                        <TextBlock Text="截图 / 长截图" FontSize="14" FontWeight="SemiBold" />
+                                        <TextBlock Text="任意页面区域、窗口或滚动长截图。"
+                                                   Style="{StaticResource MutedTextStyle}" Margin="0,6,0,0" FontSize="12" />
+                                        <TextBlock Text="打开截图设置 →"
                                                    Foreground="{DynamicResource BrushPrimaryBright}"
                                                    FontSize="12" FontWeight="Medium" Margin="0,10,0,0" />
                                     </StackPanel>
@@ -869,7 +882,7 @@
                                     <Border Style="{StaticResource SettingsFormRowStyle}" BorderThickness="0">
                                         <StackPanel>
                                             <TextBlock Text="区域 / 窗口 / 滚动长截图" FontSize="14" FontWeight="Medium" />
-                                            <TextBlock Text="结果会复制到剪贴板并进入历史。区域截图在覆盖层拖拽框选，单击捕获鼠标所在窗口，Esc 或右键取消；滚动长截图自动向下滚动并拼接，失败时按提示切入手动「继续 / 完成 / 取消」。"
+                                            <TextBlock Text="结果会复制到剪贴板并进入历史。区域截图在覆盖层拖拽框选后，选区操作条可选完成（Enter）/ 长截图 / 重选区域 / 窗口截图 / 取消；单击直接捕获鼠标所在窗口，Esc 或右键取消。滚动长截图自动向下滚动并拼接，失败时按提示切入手动「继续 / 完成 / 取消」。"
                                                        Style="{StaticResource MutedTextStyle}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
                                             <TextBlock Text="限制：滚动长截图尽力而为，硬件加速窗口、DRM 内容、无限滚动或动态内容可能失败；最大高度 16000 px、最多 30 帧，可改用手动分段或系统截图工具。"
                                                        Style="{StaticResource MutedTextStyle}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />

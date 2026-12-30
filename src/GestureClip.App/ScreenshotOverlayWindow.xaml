@@ -16,6 +16,41 @@
         PreviewMouseMove="OnPreviewMouseMove"
         PreviewMouseLeftButtonUp="OnPreviewMouseLeftButtonUp"
         PreviewMouseRightButtonDown="OnPreviewMouseRightButtonDown">
+    <Window.Resources>
+        <Style x:Key="OverlayToolbarButtonStyle" TargetType="Button">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Background" Value="#2A3344" />
+            <Setter Property="BorderBrush" Value="#44FFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="Margin" Value="4,0" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#3A465C" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#22C55E" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
     <Grid x:Name="RootGrid" Background="Black" ClipToBounds="True">
         <Image x:Name="PreviewImage" Stretch="Fill" IsHitTestVisible="False" />
         <Canvas x:Name="ShadeCanvas" IsHitTestVisible="False">
@@ -23,6 +58,11 @@
             <Rectangle x:Name="ShadeBottom" Fill="#66000000" />
             <Rectangle x:Name="ShadeLeft" Fill="#66000000" />
             <Rectangle x:Name="ShadeRight" Fill="#66000000" />
+            <Border x:Name="HoverBorder"
+                    Visibility="Collapsed"
+                    BorderBrush="#22C55E"
+                    BorderThickness="2"
+                    Background="#2222C55E" />
             <Border x:Name="SelectionBorder"
                     Visibility="Collapsed"
                     BorderBrush="#22C55E"
@@ -38,7 +78,7 @@
                 Padding="14,8"
                 IsHitTestVisible="False">
             <TextBlock x:Name="HintText"
-                       Text="拖动选择区域；单击捕获窗口；Esc / 右键取消"
+                       Text="拖动框选区域，选好后可选完成 / 长截图 / 重选 / 窗口截图；鼠标悬停自动高亮窗口，单击捕获；Esc / 右键取消"
                        Foreground="White"
                        FontSize="14" />
         </Border>
@@ -53,6 +93,61 @@
             <TextBlock x:Name="SizeText"
                        Foreground="White"
                        FontSize="13" />
+        </Border>
+        <Border x:Name="HoverPanel"
+                Visibility="Collapsed"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Background="#CC111827"
+                CornerRadius="6"
+                Padding="8,4"
+                IsHitTestVisible="False">
+            <TextBlock x:Name="HoverText"
+                       Foreground="White"
+                       FontSize="13" />
+        </Border>
+        <Border x:Name="ActionToolbar"
+                Visibility="Collapsed"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Background="#E6111827"
+                BorderBrush="#55FFFFFF"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="6,5">
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="FinishButton"
+                        Content="✓ 完成"
+                        Style="{StaticResource OverlayToolbarButtonStyle}"
+                        Background="#22C55E"
+                        ToolTip="立即完成截图（Enter）"
+                        AutomationProperties.Name="完成截图"
+                        Click="FinishButton_Click" />
+                <Button x:Name="LongButton"
+                        Content="长截图"
+                        Style="{StaticResource OverlayToolbarButtonStyle}"
+                        ToolTip="以当前选区开始滚动长截图（也可以只截当前这一屏）"
+                        AutomationProperties.Name="滚动长截图"
+                        Click="LongButton_Click" />
+                <Button x:Name="ReselectButton"
+                        Content="重选区域"
+                        Style="{StaticResource OverlayToolbarButtonStyle}"
+                        ToolTip="清除当前选区，重新框选"
+                        AutomationProperties.Name="重选区域"
+                        Click="ReselectButton_Click" />
+                <Button x:Name="WindowButton"
+                        Content="窗口截图"
+                        Style="{StaticResource OverlayToolbarButtonStyle}"
+                        ToolTip="改为点击选择一个窗口进行截图"
+                        AutomationProperties.Name="切换到窗口截图"
+                        Click="WindowButton_Click" />
+                <Button x:Name="CancelButton"
+                        Content="取消"
+                        Style="{StaticResource OverlayToolbarButtonStyle}"
+                        ToolTip="取消截图（Esc 或右键）"
+                        AutomationProperties.Name="取消截图"
+                        Click="CancelButton_Click" />
+            </StackPanel>
         </Border>
     </Grid>
 </Window>

@@ -16,26 +16,41 @@ public enum LongScreenshotAppendOutcome
 
 /// <summary>
 /// Incrementally stitches vertically scrolling captures into a single PNG.
-/// Frames are matched by finding the smallest vertical shift whose overlapping
-/// region matches the previous frame within a small pixel tolerance.
+/// Frames are matched over a content band (ignoring fixed headers, fixed
+/// footers and scrollbars) with a small per-channel tolerance so smooth
+/// scrolling, subpixel text rendering and minor animations do not break the
+/// overlap search.
 /// </summary>
 public sealed class LongScreenshotStitcher
 {
     public const int DefaultMaxHeight = 16000;
     private const int BytesPerPixel = 4;
-    private const double MaxMismatchRatio = 0.01;
+    private const double MaxAverageDiff = 10.0;
+    private const int ChannelTolerance = 28;
+    private const int ChannelCap = 48;
+    private const int ChangedPixelThreshold = 24;
     private const int SampleColumns = 64;
+    private const int MaxSampledRows = 200;
+    // A page full of sparse text on a plain background can scroll almost completely
+    // (10%+ of pixels change strongly) while the average clipped channel difference
+    // stays under MaxAverageDiff. Only call a frame a duplicate when both the average
+    // difference is small and almost no pixel changed strongly.
+    private const double MaxDuplicateChangedFraction = 0.002;
 
     private readonly int _width;
     private readonly int _frameHeight;
     private readonly int _maxHeight;
     private byte[] _pixels;
+    private byte[] _lastFrame;
     private int _height;
     private int _frameCount;
+    private int _headerRows;
+    private int _footerRows;
 
     private LongScreenshotStitcher(byte[] pixels, int width, int height, int maxHeight)
     {
         _pixels = pixels;
+        _lastFrame = pixels;
         _width = width;
         _frameHeight = height;
         _height = height;
@@ -61,11 +76,51 @@ public sealed class LongScreenshotStitcher
         return new LongScreenshotStitcher(pixels, width, height, maxHeight);
     }
 
+    public static LongScreenshotStitcher? TryCreateFromBgra(
+        byte[] firstBgra,
+        int width,
+        int height,
+        int maxHeight = DefaultMaxHeight)
+    {
+        if (width <= 0 ||
+            height <= 0 ||
+            firstBgra is null ||
+            firstBgra.Length != width * height * BytesPerPixel)
+        {
+            return null;
+        }
+
+        var pixels = new byte[firstBgra.Length];
+        Buffer.BlockCopy(firstBgra, 0, pixels, 0, pixels.Length);
+        return new LongScreenshotStitcher(pixels, width, height, maxHeight);
+    }
+
     public LongScreenshotAppendOutcome Append(byte[] nextPng)
     {
-        if (!TryDecode(nextPng, out var next, out var width, out var height) ||
-            width != _width ||
-            height != _frameHeight)
+        if (!TryDecode(nextPng, out var next, out var width, out var height))
+        {
+            return LongScreenshotAppendOutcome.InvalidFrame;
+        }
+
+        return AppendPixels(next, width, height);
+    }
+
+    public LongScreenshotAppendOutcome AppendBgra(byte[] nextBgra, int width, int height)
+    {
+        if (width <= 0 ||
+            height <= 0 ||
+            nextBgra is null ||
+            nextBgra.Length != width * height * BytesPerPixel)
+        {
+            return LongScreenshotAppendOutcome.InvalidFrame;
+        }
+
+        return AppendPixels(nextBgra, width, height);
+    }
+
+    private LongScreenshotAppendOutcome AppendPixels(byte[] next, int width, int height)
+    {
+        if (width != _width || height != _frameHeight)
         {
             return LongScreenshotAppendOutcome.InvalidFrame;
         }
@@ -75,11 +130,12 @@ public sealed class LongScreenshotStitcher
             return LongScreenshotAppendOutcome.MaxHeightReached;
         }
 
-        if (IsMatch(next, width, shift: 0))
+        if (IsDuplicate(next, width))
         {
             return LongScreenshotAppendOutcome.Duplicate;
         }
 
+        DetectFixedBands(next, width);
         var shift = FindShift(next, width);
         if (shift is null)
         {
@@ -87,6 +143,16 @@ public sealed class LongScreenshotStitcher
         }
 
         var newRows = shift.Value;
+        var stride = width * BytesPerPixel;
+        if (_frameCount == 1 && _footerRows > 0)
+        {
+            // The first frame still ends with its fixed footer; drop it so the
+            // stitched canvas continues with scrolled content.
+            var trimRows = Math.Min(_footerRows, _height);
+            Array.Resize(ref _pixels, _pixels.Length - trimRows * stride);
+            _height -= trimRows;
+        }
+
         var remaining = _maxHeight - _height;
         var rowsToAppend = Math.Min(newRows, remaining);
         if (rowsToAppend <= 0)
@@ -94,13 +160,18 @@ public sealed class LongScreenshotStitcher
             return LongScreenshotAppendOutcome.MaxHeightReached;
         }
 
-        var stride = width * BytesPerPixel;
-        var startRow = _frameHeight - newRows;
+        var startRow = _frameHeight - _footerRows - newRows;
+        if (startRow < 0)
+        {
+            startRow = Math.Max(0, _frameHeight - newRows);
+        }
+
         var oldLength = _pixels.Length;
         Array.Resize(ref _pixels, oldLength + rowsToAppend * stride);
         Buffer.BlockCopy(next, startRow * stride, _pixels, oldLength, rowsToAppend * stride);
         _height += rowsToAppend;
         _frameCount++;
+        _lastFrame = next;
 
         return rowsToAppend < newRows || _height >= _maxHeight
             ? LongScreenshotAppendOutcome.MaxHeightReached
@@ -133,6 +204,110 @@ public sealed class LongScreenshotStitcher
         }
     }
 
+    private (int Header, int Footer) DetectFixedBands(byte[] next, int width)
+    {
+        var maxBand = Math.Max(1, _frameHeight / 3);
+        var rightSkip = Math.Max(1, (int)Math.Ceiling(width * 0.04));
+        var contentWidth = Math.Max(1, width - rightSkip);
+        var columnStep = Math.Max(1, contentWidth / SampleColumns);
+
+        var header = 0;
+        while (header < maxBand && RowsMatch(next, _lastFrame, header, header, width, contentWidth, columnStep))
+        {
+            header++;
+        }
+
+        var footer = 0;
+        while (footer < maxBand &&
+               RowsMatch(next, _lastFrame, _frameHeight - 1 - footer, _frameHeight - 1 - footer, width, contentWidth, columnStep))
+        {
+            footer++;
+        }
+
+        if (footer > 0 && !BandHasStructure(next, width, _frameHeight - footer, _frameHeight, contentWidth, columnStep))
+        {
+            footer = 0;
+        }
+
+        if (header > _headerRows)
+        {
+            _headerRows = Math.Min(header, maxBand);
+        }
+
+        if (footer > _footerRows)
+        {
+            _footerRows = Math.Min(footer, maxBand);
+        }
+
+        return (_headerRows, _footerRows);
+    }
+
+    private bool BandHasStructure(byte[] frame, int width, int startRow, int endRow, int contentWidth, int columnStep)
+    {
+        var stride = width * BytesPerPixel;
+        var rowStep = Math.Max(1, (endRow - startRow) / 16);
+        var first = true;
+        byte b = 0, g = 0, r = 0;
+        for (var row = startRow; row < endRow; row += rowStep)
+        {
+            var rowStart = row * stride;
+            for (var x = 0; x < contentWidth; x += columnStep)
+            {
+                var index = rowStart + x * BytesPerPixel;
+                if (first)
+                {
+                    b = frame[index];
+                    g = frame[index + 1];
+                    r = frame[index + 2];
+                    first = false;
+                    continue;
+                }
+
+                if (Math.Abs(frame[index] - b) > ChannelTolerance ||
+                    Math.Abs(frame[index + 1] - g) > ChannelTolerance ||
+                    Math.Abs(frame[index + 2] - r) > ChannelTolerance)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private bool RowsMatch(
+        byte[] a,
+        byte[] b,
+        int rowA,
+        int rowB,
+        int width,
+        int contentWidth,
+        int columnStep)
+    {
+        var stride = width * BytesPerPixel;
+        var startA = rowA * stride;
+        var startB = rowB * stride;
+        for (var x = 0; x < contentWidth; x += columnStep)
+        {
+            var pa = startA + x * BytesPerPixel;
+            var pb = startB + x * BytesPerPixel;
+            if (Math.Abs(a[pa] - b[pb]) > ChannelTolerance ||
+                Math.Abs(a[pa + 1] - b[pb + 1]) > ChannelTolerance ||
+                Math.Abs(a[pa + 2] - b[pb + 2]) > ChannelTolerance)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private bool IsDuplicate(byte[] next, int width)
+    {
+        var score = ScoreShift(next, width, 0);
+        return score.Mean <= MaxAverageDiff && score.ChangedFraction <= MaxDuplicateChangedFraction;
+    }
+
     private int? FindShift(byte[] next, int width)
     {
         if (_frameHeight < 2)
@@ -142,55 +317,101 @@ public sealed class LongScreenshotStitcher
 
         var minOverlap = Math.Min(_frameHeight - 1, Math.Max(4, _frameHeight / 8));
         var maxShift = _frameHeight - minOverlap;
+        int? bestShift = null;
+        var bestScore = double.MaxValue;
         for (var shift = 1; shift <= maxShift; shift++)
         {
-            if (IsMatch(next, width, shift))
+            var score = ScoreShift(next, width, shift);
+            if (score.Mean <= MaxAverageDiff && score.Mean < bestScore)
             {
-                return shift;
+                bestScore = score.Mean;
+                bestShift = shift;
             }
         }
 
-        return null;
+        return bestShift;
     }
 
-    private bool IsMatch(byte[] next, int width, int shift)
+    /// <summary>
+    /// Average per-channel clipped difference between the previous frame and the
+    /// next frame shifted by <paramref name="shift"/> rows, plus the fraction of
+    /// sampled pixels whose strongest channel changed by more than
+    /// <see cref="ChangedPixelThreshold"/>. Returns <see cref="ShiftScore.NoMatch"/>
+    /// when the shift cannot match. Comparing magnitudes instead of exact pixels
+    /// tolerates smooth scrolling frames and subpixel text rendering while still
+    /// rejecting neighbouring rows.
+    /// </summary>
+    private ShiftScore ScoreShift(byte[] next, int width, int shift)
     {
-        var overlap = _frameHeight - shift;
-        if (overlap <= 0)
+        // Content rows of the next frame that have a corresponding row in the
+        // previous frame: [header, frameHeight - footer - shift).
+        var minBandRows = Math.Max(4, _frameHeight / 8);
+        var endRow = _frameHeight - _footerRows - shift;
+        var startRow = _headerRows;
+        if (endRow - startRow < minBandRows)
         {
-            return false;
+            // Bands may have been misdetected (for example a full-screen dialog);
+            // relax the header then the footer assumption.
+            startRow = 0;
+            if (endRow - startRow < minBandRows)
+            {
+                endRow = _frameHeight - shift;
+            }
         }
 
-        var stride = width * BytesPerPixel;
-        var columnStep = Math.Max(1, width / SampleColumns);
-        var columns = (width + columnStep - 1) / columnStep;
-        var totalSamples = overlap * columns;
-        var allowed = (int)(totalSamples * MaxMismatchRatio);
-        var mismatches = 0;
-        var previousBaseRow = _height - _frameHeight;
-
-        for (var row = 0; row < overlap; row++)
+        if (endRow <= startRow)
         {
-            var previousRowStart = (previousBaseRow + row + shift) * stride;
+            return ShiftScore.NoMatch;
+        }
+
+        // Ignore the right edge where the scrollbar thumb moves.
+        var rightSkip = Math.Max(1, (int)Math.Ceiling(width * 0.04));
+        var contentWidth = Math.Max(1, width - rightSkip);
+        var columnStep = Math.Max(1, contentWidth / SampleColumns);
+        var rowCount = endRow - startRow;
+        var rowStep = Math.Max(1, rowCount / MaxSampledRows);
+        var sampledRows = (rowCount + rowStep - 1) / rowStep;
+        var columns = (contentWidth + columnStep - 1) / columnStep;
+        var sampleCount = sampledRows * columns;
+        if (sampleCount <= 0)
+        {
+            return ShiftScore.NoMatch;
+        }
+
+        var maxSum = sampleCount * 3 * MaxAverageDiff;
+        double sum = 0;
+        var changed = 0;
+        var stride = width * BytesPerPixel;
+        for (var row = startRow; row < endRow; row += rowStep)
+        {
+            var previousRowStart = (row + shift) * stride;
             var nextRowStart = row * stride;
-            for (var x = 0; x < width; x += columnStep)
+            for (var x = 0; x < contentWidth; x += columnStep)
             {
                 var p = previousRowStart + x * BytesPerPixel;
                 var n = nextRowStart + x * BytesPerPixel;
-                if (_pixels[p] != next[n] ||
-                    _pixels[p + 1] != next[n + 1] ||
-                    _pixels[p + 2] != next[n + 2])
+                var db = Math.Abs(_lastFrame[p] - next[n]);
+                var dg = Math.Abs(_lastFrame[p + 1] - next[n + 1]);
+                var dr = Math.Abs(_lastFrame[p + 2] - next[n + 2]);
+                sum += Math.Min(ChannelCap, db) + Math.Min(ChannelCap, dg) + Math.Min(ChannelCap, dr);
+                if (db > ChangedPixelThreshold || dg > ChangedPixelThreshold || dr > ChangedPixelThreshold)
                 {
-                    mismatches++;
-                    if (mismatches > allowed)
-                    {
-                        return false;
-                    }
+                    changed++;
+                }
+
+                if (sum > maxSum)
+                {
+                    return ShiftScore.NoMatch;
                 }
             }
         }
 
-        return true;
+        return new ShiftScore(sum / (sampleCount * 3), changed / (double)sampleCount);
+    }
+
+    private readonly record struct ShiftScore(double Mean, double ChangedFraction)
+    {
+        public static ShiftScore NoMatch => new(double.MaxValue, 1.0);
     }
 
     private static bool TryDecode(byte[] pngBytes, out byte[] pixels, out int width, out int height)
