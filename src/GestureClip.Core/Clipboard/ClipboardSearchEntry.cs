@@ -7,4 +7,5 @@ public sealed record ClipboardSearchEntry(Guid Id, bool IsText, string? TextCont
         new(item.Id, item.IsText, item.IsImage ? null : item.TextContent, item.PreviewText, item.OcrText);
 }
 
-public sealed record ClipboardSearchIndexPage(int Limit, int Offset, ClipboardContentFilter Filter);
+public sealed record ClipboardSearchIndexPage(
+    int Limit, int Offset, ClipboardContentFilter Filter, bool IncludeTextContent = true);

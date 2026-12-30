@@ -12,7 +12,7 @@ public sealed partial class ClipboardOverlayViewModel
         IReadOnlyList<ClipboardSearchEntry> Entries, Lazy<PinyinSearchIndex> PinyinIndex);
 
     private sealed record SmartSearchPool(
-        long Revision, ClipboardContentFilter Filter, SearchPool SearchPool);
+        long Revision, ClipboardContentFilter Filter, bool IncludeTextContent, SearchPool SearchPool);
 
     private SmartSearchPool? _smartSearchPool;
     private readonly object _smartSearchCacheSync = new();
@@ -22,7 +22,8 @@ public sealed partial class ClipboardOverlayViewModel
     {
         public long Revision { get; init; }
     }
-    private sealed record SmartSearchPoolRequest(long Revision, ClipboardContentFilter Filter, IProgress<int>? Progress);
+    private sealed record SmartSearchPoolRequest(
+        long Revision, ClipboardContentFilter Filter, bool IncludeTextContent, IProgress<int>? Progress);
 
     private async Task<SearchPool> GetSmartSearchPoolAsync(
         SmartSearchPoolRequest request, CancellationToken cancellationToken)
@@ -30,7 +31,9 @@ public sealed partial class ClipboardOverlayViewModel
         int cacheVersion;
         lock (_smartSearchCacheSync)
         {
-            if (_smartSearchPool is { } cached && cached.Revision == request.Revision && cached.Filter == request.Filter)
+            if (_smartSearchPool is { } cached && cached.Revision == request.Revision &&
+                cached.Filter == request.Filter &&
+                (cached.IncludeTextContent || !request.IncludeTextContent))
             {
                 return cached.SearchPool;
             }
@@ -44,7 +47,9 @@ public sealed partial class ClipboardOverlayViewModel
             cancellationToken.ThrowIfCancellationRequested();
             EnsureSearchRevision(request.Revision);
             var batch = await _clipboardService.ReadSearchIndexAsync(
-                new ClipboardSearchIndexPage(SmartSearchBatchSize, pool.Count, request.Filter), cancellationToken);
+                new ClipboardSearchIndexPage(
+                    SmartSearchBatchSize, pool.Count, request.Filter, request.IncludeTextContent),
+                cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             pool.AddRange(batch);
             request.Progress?.Report(pool.Count);
@@ -58,7 +63,8 @@ public sealed partial class ClipboardOverlayViewModel
         {
             if (cacheVersion == _smartSearchPoolVersion)
             {
-                _smartSearchPool = new SmartSearchPool(request.Revision, request.Filter, searchPool);
+                _smartSearchPool = new SmartSearchPool(
+                    request.Revision, request.Filter, request.IncludeTextContent, searchPool);
             }
         }
         return searchPool;
@@ -103,9 +109,8 @@ public sealed partial class ClipboardOverlayViewModel
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var item = entries[matchIndices[matchIndex]];
-                if (!knownIds.Contains(item.Id) && !MatchesLiteralKeyword(item, request.Keyword))
+                if (knownIds.Add(item.Id))
                 {
-                    knownIds.Add(item.Id);
                     matches.Add(item.Id);
                 }
             }
@@ -116,8 +121,13 @@ public sealed partial class ClipboardOverlayViewModel
         }
 
         var displayItems = await ReadSearchMatchesAsync(matches, request.Revision, cancellationToken);
-        return (request.Primary.Concat(displayItems).ToArray(),
-            $"已搜索全部 {entries.Count} 条历史 · 含 {matches.Count} 条拼音首字母匹配");
+        // The lean pinyin pool omits full text for modern rows; drop literal duplicates after
+        // the matching rows are loaded, where full TextContent is available again.
+        var supplemental = displayItems
+            .Where(item => !MatchesLiteralKeyword(item, request.Keyword))
+            .ToArray();
+        return (request.Primary.Concat(supplemental).ToArray(),
+            $"已搜索全部 {entries.Count} 条历史 · 含 {supplemental.Length} 条拼音首字母匹配");
     }
 
     private static bool TryGetRegexPattern(string keyword, out string pattern)
@@ -148,7 +158,8 @@ public sealed partial class ClipboardOverlayViewModel
         }
 
         var pool = (await GetSmartSearchPoolAsync(
-            new SmartSearchPoolRequest(request.Revision, request.Filter, request.Progress), cancellationToken)).Entries;
+            new SmartSearchPoolRequest(
+                request.Revision, request.Filter, IncludeTextContent: true, request.Progress), cancellationToken)).Entries;
         var (matches, status, hasError) = FilterByRegex(pool, regex, cancellationToken);
         IReadOnlyList<ClipboardItem> displayItems = hasError
             ? []
@@ -188,7 +199,7 @@ public sealed partial class ClipboardOverlayViewModel
             trimmed.All(char.IsAsciiLetter);
     }
 
-    private static bool MatchesLiteralKeyword(ClipboardSearchEntry item, string keyword)
+    private static bool MatchesLiteralKeyword(ClipboardItem item, string keyword)
     {
         return (item.IsText && item.TextContent?.Contains(keyword, StringComparison.OrdinalIgnoreCase) == true) ||
             item.PreviewText?.Contains(keyword, StringComparison.OrdinalIgnoreCase) == true ||

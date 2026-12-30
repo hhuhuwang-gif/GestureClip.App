@@ -182,6 +182,85 @@ public sealed partial class ClipboardOverlayViewModelTests
     }
 
     [Fact]
+    public async Task CopySelectedOcrTextAsync_copies_recognized_text_and_marks_source_item()
+    {
+        var image = ImageItem("screenshot", ocrText: "  发票编号 12345\n金额 88.00  ");
+        var service = new FakeClipboardService([image]);
+        var viewModel = new ClipboardOverlayViewModel(service, TimeSpan.Zero);
+        await viewModel.LoadAsync();
+
+        var copied = await viewModel.CopySelectedOcrTextAsync([image]);
+
+        Assert.True(copied);
+        Assert.NotNull(service.LastCopiedItems);
+        Assert.Equal("text", service.LastCopiedItems![0].ContentType);
+        Assert.Equal("发票编号 12345\n金额 88.00", service.LastCopiedItems[0].TextContent);
+        Assert.Null(service.LastCopiedItems[0].OcrText);
+        Assert.True(viewModel.Items.Single().IsSessionCopied);
+        Assert.Contains("OCR", viewModel.StatusText);
+    }
+
+    [Fact]
+    public async Task CopySelectedOcrTextAsync_merges_multiple_images_and_ignores_text_items()
+    {
+        var first = ImageItem("first", ocrText: "第一张");
+        var second = ImageItem("second", ocrText: "第二张");
+        var text = TextItem("普通文本");
+        var service = new FakeClipboardService([first, second, text]);
+        var viewModel = new ClipboardOverlayViewModel(service, TimeSpan.Zero);
+        await viewModel.LoadAsync();
+
+        var copied = await viewModel.CopySelectedOcrTextAsync([first, text, second]);
+
+        Assert.True(copied);
+        Assert.Equal(2, service.LastCopiedItems!.Count);
+        Assert.Equal(["第一张", "第二张"], service.LastCopiedItems.Select(item => item.TextContent ?? "").ToArray());
+        Assert.Contains("2 张图片", viewModel.StatusText);
+    }
+
+    [Fact]
+    public async Task CopySelectedOcrTextAsync_explains_when_image_has_no_ocr_text()
+    {
+        var image = ImageItem("no-ocr");
+        var service = new FakeClipboardService([image]);
+        var viewModel = new ClipboardOverlayViewModel(service, TimeSpan.Zero);
+        await viewModel.LoadAsync();
+
+        var copied = await viewModel.CopySelectedOcrTextAsync([image]);
+
+        Assert.False(copied);
+        Assert.Equal(0, service.CopyCount);
+        Assert.Contains("没有图片 OCR 文字", viewModel.StatusText);
+    }
+
+    [Fact]
+    public void ImagePreviewText_shows_ocr_summary_or_placeholder()
+    {
+        var withOcr = ImageItem("screenshot", ocrText: "会议纪要\n  第一项   第二项");
+        var withoutOcr = ImageItem("screenshot");
+
+        Assert.True(withOcr.HasOcrText);
+        Assert.Equal("OCR：会议纪要 第一项 第二项", withOcr.ImagePreviewText);
+        Assert.False(withoutOcr.HasOcrText);
+        Assert.Equal("图片记录", withoutOcr.ImagePreviewText);
+    }
+
+    [Fact]
+    public async Task SelectedHasOcrText_tracks_selected_image()
+    {
+        var withOcr = ImageItem("screenshot", ocrText: "识别结果");
+        var text = TextItem("普通文本");
+        var service = new FakeClipboardService([withOcr, text]);
+        var viewModel = new ClipboardOverlayViewModel(service, TimeSpan.Zero);
+        await viewModel.LoadAsync();
+
+        viewModel.SelectedItem = withOcr;
+        Assert.True(viewModel.SelectedHasOcrText);
+        viewModel.SelectedItem = text;
+        Assert.False(viewModel.SelectedHasOcrText);
+    }
+
+    [Fact]
     public async Task ToggleFavoriteAsync_updates_selected_item_and_refreshes()
     {
         var item = TextItem("template");

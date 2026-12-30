@@ -28,7 +28,7 @@ public sealed partial class ClipboardOverlayViewModelTests
             null);
     }
 
-    private static ClipboardItem ImageItem(string previewText, string contentType = "image/png")
+    private static ClipboardItem ImageItem(string previewText, string contentType = "image/png", string? ocrText = null)
     {
         var now = DateTimeOffset.UtcNow;
         return new ClipboardItem(
@@ -47,7 +47,8 @@ public sealed partial class ClipboardOverlayViewModelTests
             now,
             now,
             null,
-            $"thumb-{previewText}");
+            $"thumb-{previewText}",
+            ocrText);
     }
 
     private static async Task WaitForAsync(Func<bool> condition)
@@ -221,6 +222,37 @@ public sealed partial class ClipboardOverlayViewModelTests
             return CopyHandler is null
                 ? Task.CompletedTask
                 : CopyHandler(items, cancellationToken);
+        }
+
+        public List<string> AddedTextRecords { get; } = [];
+
+        public Func<string, ClipboardItem?>? AddTextRecordHandler { get; set; }
+
+        public Task<ClipboardItem?> AddTextRecordAsync(string text, CancellationToken cancellationToken)
+        {
+            var item = AddTextRecordHandler is not null
+                ? AddTextRecordHandler(text)
+                : new ClipboardItem(
+                    Guid.NewGuid(),
+                    "text",
+                    text,
+                    text,
+                    $"hash-merge-{Guid.NewGuid():N}",
+                    null,
+                    "GestureClip",
+                    "gestureclip.merge",
+                    false,
+                    false,
+                    false,
+                    0,
+                    DateTimeOffset.UtcNow,
+                    DateTimeOffset.UtcNow,
+                    null);
+            if (item is not null)
+            {
+                AddedTextRecords.Add(text);
+            }
+            return Task.FromResult(item);
         }
 
         public Task<int> DeleteItemsAsync(IReadOnlyList<Guid> ids, CancellationToken cancellationToken)

@@ -26,6 +26,25 @@ public sealed partial class ClipboardOverlayViewModelTests
     }
 
     [Fact]
+    public async Task Pinyin_search_excludes_literal_duplicate_after_display_read()
+    {
+        var literal = TextItem("fp 付款发票");
+        var pinyinOnly = TextItem("发票记录");
+        var service = new FakeClipboardService([literal, pinyinOnly])
+        {
+            SearchHandler = (keyword, limit, offset, token) => Task.FromResult<IReadOnlyList<ClipboardItem>>(
+                keyword.Length == 0 ? [literal, pinyinOnly] : [])
+        };
+        var viewModel = new ClipboardOverlayViewModel(service, TimeSpan.FromDays(1));
+
+        viewModel.SearchText = "fp";
+        await viewModel.SearchAsync();
+
+        Assert.Equal(pinyinOnly.Id, Assert.Single(viewModel.Items).Id);
+        Assert.Contains("含 1 条拼音首字母匹配", viewModel.StatusText);
+    }
+
+    [Fact]
     public async Task Regex_search_covers_old_history_and_ocr_when_preview_is_present()
     {
         var oldMatch = ImageItem("截图") with { OcrText = "invoice 483920" };
@@ -45,7 +64,7 @@ public sealed partial class ClipboardOverlayViewModelTests
     [Fact]
     public async Task Changing_query_cancels_full_history_scan_and_keeps_new_results()
     {
-        var rows = Enumerable.Range(0, 2500).Select(index => TextItem($"ordinary {index}")).ToArray();
+        var rows = Enumerable.Range(0, 6000).Select(index => TextItem($"ordinary {index}")).ToArray();
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var canceled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var service = SearchableHistory(rows);
@@ -76,7 +95,7 @@ public sealed partial class ClipboardOverlayViewModelTests
     [Fact]
     public async Task History_change_during_scan_is_reported_instead_of_claiming_complete_results()
     {
-        var rows = Enumerable.Range(0, 2500).Select(index => TextItem($"ordinary {index}")).ToArray();
+        var rows = Enumerable.Range(0, 6000).Select(index => TextItem($"ordinary {index}")).ToArray();
         var service = SearchableHistory(rows);
         service.SearchHandler = (_, limit, offset, _) =>
         {

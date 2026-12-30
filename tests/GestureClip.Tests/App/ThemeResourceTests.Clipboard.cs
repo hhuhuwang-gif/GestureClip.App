@@ -154,7 +154,7 @@ public sealed partial class ThemeResourceTests
         var codeBehind = ReadClipboardOverlaySources();
 
         Assert.Contains("ClipboardRowThumbnail", xaml);
-        Assert.Contains("图片记录", xaml);
+        Assert.Contains("Text=\"{Binding ImagePreviewText}\"", xaml);
         Assert.Contains("CopySelectedAsync(GetSelectedItems())", codeBehind);
         Assert.DoesNotContain("SelectedImagePreviewPanel", xaml);
         Assert.Contains("ImageItemPreviewTextBlock", xaml);
@@ -163,5 +163,98 @@ public sealed partial class ThemeResourceTests
         Assert.DoesNotContain("Image Source=\"{Binding SelectedItem.TextContent", xaml);
         Assert.DoesNotContain("_viewModel.SelectedItem?.IsImage == true", codeBehind);
         Assert.Contains("CopySelectedAsync(GetSelectedItems())", codeBehind);
+    }
+
+    [Fact]
+    public void ClipboardOverlay_exposes_ocr_text_copy_action()
+    {
+        var xaml = File.ReadAllText(FindRepositoryFile("src", "GestureClip.App", "ClipboardOverlayWindow.xaml"));
+        var codeBehind = ReadClipboardOverlaySources();
+        var copyViewModel = File.ReadAllText(FindRepositoryFile("src", "GestureClip.App", "ViewModels", "ClipboardOverlayViewModel.Copy.cs"));
+        var mainViewModel = File.ReadAllText(FindRepositoryFile("src", "GestureClip.App", "ViewModels", "ClipboardOverlayViewModel.cs"));
+
+        Assert.Contains("CopyOcrTextMenuItem", xaml);
+        Assert.Contains("Header=\"复制图片中的文字（OCR）\"", xaml);
+        Assert.Contains("IsEnabled=\"{Binding SelectedHasOcrText}\"", xaml);
+        Assert.Contains("CopyOcrTextMenuItem_Click", codeBehind);
+        Assert.Contains("CopySelectedOcrTextAsync(GetSelectedItems())", codeBehind);
+        Assert.Contains("CopySelectedOcrTextAsync", copyViewModel);
+        Assert.Contains("SelectedHasOcrText", mainViewModel);
+        Assert.Contains("复制图片中的文字（OCR）", File.ReadAllText(FindRepositoryFile("HELP.md")));
+        Assert.Contains("复制图片中的文字（OCR）", File.ReadAllText(FindRepositoryFile("README.md")));
+        Assert.Contains("复制图片中的文字（OCR）", File.ReadAllText(FindRepositoryFile("CHANGELOG.md")));
+    }
+
+    [Fact]
+    public void ClipboardOverlay_exposes_markdown_summary_export()
+    {
+        var xaml = File.ReadAllText(FindRepositoryFile("src", "GestureClip.App", "ClipboardOverlayWindow.xaml"));
+        var codeBehind = ReadClipboardOverlaySources();
+        var exportViewModel = File.ReadAllText(
+            FindRepositoryFile("src", "GestureClip.App", "ViewModels", "ClipboardOverlayViewModel.Export.cs"));
+
+        Assert.Contains("ExportMarkdownMenuItem", xaml);
+        Assert.Contains("Header=\"导出选中为 Markdown 汇总\"", xaml);
+        Assert.Contains("ExportMarkdownMenuItem_Click", codeBehind);
+        Assert.Contains("ExportSelectedAsMarkdownAsync(GetSelectedItems())", codeBehind);
+        Assert.Contains("ExportSelectedAsMarkdownAsync", exportViewModel);
+        Assert.Contains("导出选中为 Markdown 汇总", File.ReadAllText(FindRepositoryFile("HELP.md")));
+        Assert.Contains("导出选中为 Markdown 汇总", File.ReadAllText(FindRepositoryFile("README.md")));
+        Assert.Contains("导出选中为 Markdown 汇总", File.ReadAllText(FindRepositoryFile("CHANGELOG.md")));
+    }
+
+    [Fact]
+    public void ClipboardOverlay_exposes_text_diff_action_and_local_window()
+    {
+        var xaml = File.ReadAllText(FindRepositoryFile("src", "GestureClip.App", "ClipboardOverlayWindow.xaml"));
+        var codeBehind = ReadClipboardOverlaySources();
+        var diffViewModel = File.ReadAllText(
+            FindRepositoryFile("src", "GestureClip.App", "ViewModels", "ClipboardOverlayViewModel.Diff.cs"));
+        var windowXaml = File.ReadAllText(
+            FindRepositoryFile("src", "GestureClip.App", "TextDiffWindow.xaml"));
+        var windowCode = File.ReadAllText(
+            FindRepositoryFile("src", "GestureClip.App", "TextDiffWindow.xaml.cs"));
+
+        Assert.Contains("CompareTextDiffMenuItem", xaml);
+        Assert.Contains("Header=\"对比文本差异（恰好两条文本）\"", xaml);
+        Assert.Contains("CompareTextDiffMenuItem_Click", codeBehind);
+        Assert.Contains("PrepareTextDiffAsync(GetSelectedItems())", codeBehind);
+        Assert.Contains("new TextDiffWindow(presentation).Show()", codeBehind);
+        Assert.Contains("PrepareTextDiffAsync", diffViewModel);
+        Assert.Contains("恰好选中两条文本记录", diffViewModel);
+        Assert.Contains("TextDiffComparer.TryCompare", diffViewModel);
+        Assert.Contains("复制差异结果", windowXaml);
+        Assert.Contains("CopyReportButton_Click", windowXaml);
+        Assert.Contains("Clipboard.SetText(_report)", windowCode);
+        Assert.Contains("新增", windowCode);
+        Assert.Contains("对比文本差异", File.ReadAllText(FindRepositoryFile("HELP.md")));
+        Assert.Contains("对比文本差异", File.ReadAllText(FindRepositoryFile("README.md")));
+        Assert.Contains("对比文本差异", File.ReadAllText(FindRepositoryFile("CHANGELOG.md")));
+        Assert.Contains("对比文本差异", File.ReadAllText(FindRepositoryFile("docs", "OFFICE_WORKFLOW.md")));
+    }
+
+    [Fact]
+    public void ClipboardOverlay_exposes_merge_new_record_action()
+    {
+        var xaml = File.ReadAllText(FindRepositoryFile("src", "GestureClip.App", "ClipboardOverlayWindow.xaml"));
+        var codeBehind = ReadClipboardOverlaySources();
+        var mergeViewModel = File.ReadAllText(
+            FindRepositoryFile("src", "GestureClip.App", "ViewModels", "ClipboardOverlayViewModel.Merge.cs"));
+        var service = File.ReadAllText(
+            FindRepositoryFile("src", "GestureClip.Features", "Clipboard", "ClipboardService.History.cs"));
+
+        Assert.Contains("MergeNewRecordMenuItem", xaml);
+        Assert.Contains("Header=\"合并为新记录（按顺序，保留原记录）\"", xaml);
+        Assert.Contains("MergeNewRecordMenuItem_Click", codeBehind);
+        Assert.Contains("MergeSelectedAsNewItemAsync(GetSelectedItems())", codeBehind);
+        Assert.Contains("MergeSelectedAsNewItemAsync", mergeViewModel);
+        Assert.Contains("AddTextRecordAsync", mergeViewModel);
+        Assert.Contains("请至少选中两条文本记录再合并为新记录", mergeViewModel);
+        Assert.Contains("合并为新记录只支持文本记录", mergeViewModel);
+        Assert.Contains("AddTextRecordAsync", service);
+        Assert.Contains("合并为新记录", File.ReadAllText(FindRepositoryFile("CHANGELOG.md")));
+        Assert.Contains("合并为新记录", File.ReadAllText(FindRepositoryFile("README.md")));
+        Assert.Contains("合并为新记录", File.ReadAllText(FindRepositoryFile("HELP.md")));
+        Assert.Contains("合并为新记录", File.ReadAllText(FindRepositoryFile("docs", "OFFICE_WORKFLOW.md")));
     }
 }

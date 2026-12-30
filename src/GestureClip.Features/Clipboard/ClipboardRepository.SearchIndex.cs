@@ -5,7 +5,7 @@ namespace GestureClip.Features.Clipboard;
 
 public sealed partial class ClipboardRepository
 {
-    private const int MaximumSearchIndexPageSize = 2000;
+    private const int MaximumSearchIndexPageSize = 5000;
     private const int MaximumDisplayItemBatchSize = 900;
 
     public async Task<IReadOnlyList<ClipboardSearchEntry>> ReadSearchIndexAsync(
@@ -14,20 +14,39 @@ public sealed partial class ClipboardRepository
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken);
         var filterSql = ToFilterSql(page.Filter);
         var whereSql = filterSql.Length == 0 ? "" : $"WHERE {filterSql}";
+        // Pinyin matches only need persisted initials; legacy rows without them still read
+        // TextContent so the runtime pinyin fallback keeps working. Regex search keeps full text.
+        var textContentSql = page.IncludeTextContent
+            ? "CASE WHEN ContentType LIKE 'image/%' THEN NULL ELSE TextContent END"
+            : "CASE WHEN PinyinInitials IS NULL AND ContentType NOT LIKE 'image/%' THEN TextContent ELSE NULL END";
         var sql = $"""
 SELECT Id, ContentType = 'text' COLLATE NOCASE AS IsText,
-    CASE WHEN ContentType LIKE 'image/%' THEN NULL ELSE TextContent END AS TextContent,
+    {textContentSql} AS TextContent,
     PreviewText, OcrText, PinyinInitials
 FROM ClipboardItems
 {whereSql}
 ORDER BY IsPinned DESC, COALESCE(LastUsedAt, CreatedAt) DESC, CreatedAt DESC
 LIMIT @Limit OFFSET @Offset;
 """;
-        var rows = await connection.QueryAsync<SearchEntryRow>(new CommandDefinition(sql,
-            new { Limit = Math.Clamp(page.Limit, 1, MaximumSearchIndexPageSize), Offset = Math.Max(0, page.Offset) },
-            cancellationToken: cancellationToken));
-        return rows.Select(row => new ClipboardSearchEntry(
-            Guid.Parse(row.Id), row.IsText, row.TextContent, row.PreviewText, row.OcrText, row.PinyinInitials)).ToArray();
+        var limit = Math.Clamp(page.Limit, 1, MaximumSearchIndexPageSize);
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.Parameters.AddWithValue("@Limit", limit);
+        command.Parameters.AddWithValue("@Offset", Math.Max(0, page.Offset));
+        var entries = new List<ClipboardSearchEntry>(limit);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            entries.Add(new ClipboardSearchEntry(
+                Guid.Parse(reader.GetString(0)),
+                reader.GetInt64(1) != 0,
+                reader.IsDBNull(2) ? null : reader.GetString(2),
+                reader.IsDBNull(3) ? null : reader.GetString(3),
+                reader.IsDBNull(4) ? null : reader.GetString(4),
+                reader.IsDBNull(5) ? null : reader.GetString(5)));
+        }
+
+        return entries;
     }
 
     public async Task<IReadOnlyList<ClipboardItem>> GetDisplayItemsAsync(
@@ -57,13 +76,4 @@ WHERE Id IN @Ids;
         return ids.Where(results.ContainsKey).Select(id => results[id]).ToArray();
     }
 
-    private sealed class SearchEntryRow
-    {
-        public string Id { get; set; } = "";
-        public bool IsText { get; set; }
-        public string? TextContent { get; set; }
-        public string? PreviewText { get; set; }
-        public string? OcrText { get; set; }
-        public string? PinyinInitials { get; set; }
-    }
 }

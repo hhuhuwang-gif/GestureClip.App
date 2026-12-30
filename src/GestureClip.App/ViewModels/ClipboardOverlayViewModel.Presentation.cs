@@ -62,6 +62,8 @@ public sealed partial class ClipboardOverlayViewModel
         左侧色条：蓝=文本 紫=图片 橙=置顶 绿=本会话已从历史复制
         多选复制时，绿条可区分哪些已复制、哪些还没动。
         右键文本记录可用「文本工具」：大小写 / 去空白 / JSON / URL 解码。
+        图片记录右键可用「复制图片中的文字（OCR）」（本机识别，不上传）。
+        多选记录右键可用「导出选中为 Markdown 汇总」，整理成单个本地文件。
         """;
 
     public string EmptyStateText

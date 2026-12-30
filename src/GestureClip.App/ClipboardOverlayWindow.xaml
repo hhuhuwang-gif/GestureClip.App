@@ -177,6 +177,19 @@
                         <MenuItem Header="复制选中" Click="CopySelectedMenuItem_Click" InputGestureText="Ctrl+C" />
                         <MenuItem Header="复制为纯文本" Click="CopyPlainTextMenuItem_Click" InputGestureText="Ctrl+Shift+C" />
                         <MenuItem Header="以文件形式复制（可粘贴到文件夹）" Click="CopyAsFilesMenuItem_Click" />
+                        <MenuItem x:Name="ExportMarkdownMenuItem"
+                                  Header="导出选中为 Markdown 汇总"
+                                  Click="ExportMarkdownMenuItem_Click" />
+                        <MenuItem x:Name="CompareTextDiffMenuItem"
+                                  Header="对比文本差异（恰好两条文本）"
+                                  Click="CompareTextDiffMenuItem_Click" />
+                        <MenuItem x:Name="MergeNewRecordMenuItem"
+                                  Header="合并为新记录（按顺序，保留原记录）"
+                                  Click="MergeNewRecordMenuItem_Click" />
+                        <MenuItem x:Name="CopyOcrTextMenuItem"
+                                  Header="复制图片中的文字（OCR）"
+                                  Click="CopyOcrTextMenuItem_Click"
+                                  IsEnabled="{Binding SelectedHasOcrText}" />
                         <MenuItem Header="编辑内容（仅文本）" Click="EditItemMenuItem_Click" InputGestureText="F2" />
                         <MenuItem Header="生成二维码（手机扫码带走）" Click="ShowQrMenuItem_Click" />
                         <MenuItem Header="贴到桌面（置顶贴图）" Click="PinImageMenuItem_Click" />
@@ -396,7 +409,7 @@
                                             </TextBlock.Style>
                                         </TextBlock>
                                         <TextBlock x:Name="ImageItemPreviewTextBlock"
-                                                   Text="图片记录"
+                                                   Text="{Binding ImagePreviewText}"
                                                    Foreground="{DynamicResource BrushTextPrimary}"
                                                    FontSize="13"
                                                    FontWeight="SemiBold"

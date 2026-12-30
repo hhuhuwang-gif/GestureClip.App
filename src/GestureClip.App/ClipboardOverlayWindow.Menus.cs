@@ -27,6 +27,32 @@ public partial class ClipboardOverlayWindow
         await _viewModel.CopySelectedAsFilesAsync(GetSelectedItems());
     }
 
+    private async void ExportMarkdownMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        await _viewModel.ExportSelectedAsMarkdownAsync(GetSelectedItems());
+    }
+
+    private async void CompareTextDiffMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        var presentation = await _viewModel.PrepareTextDiffAsync(GetSelectedItems());
+        if (presentation is null)
+        {
+            return;
+        }
+
+        new TextDiffWindow(presentation).Show();
+    }
+
+    private async void MergeNewRecordMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        await _viewModel.MergeSelectedAsNewItemAsync(GetSelectedItems());
+    }
+
+    private async void CopyOcrTextMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        await _viewModel.CopySelectedOcrTextAsync(GetSelectedItems());
+    }
+
     private async void EditItemMenuItem_Click(object sender, RoutedEventArgs e)
     {
         if (await _viewModel.OpenItemEditorAsync(GetSelectedItems().FirstOrDefault()))

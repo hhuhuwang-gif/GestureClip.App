@@ -1,3 +1,4 @@
+using Dapper;
 using GestureClip.Core.Clipboard;
 using GestureClip.Features.Clipboard;
 using Xunit;
@@ -65,6 +66,42 @@ public sealed partial class ClipboardRepositoryTests
             new ClipboardSearchIndexPage(itemCount, 0, ClipboardContentFilter.All), CancellationToken.None);
 
         Assert.Equal(itemCount, entries.Count);
+    }
+
+    [Fact]
+    public async Task ReadSearchIndex_lean_pinyin_page_skips_modern_text_but_keeps_legacy_fallback()
+    {
+        using var database = await TestDatabase.CreateAsync();
+        var repository = new ClipboardRepository(database.ConnectionFactory);
+        var modern = CreateItem("lean-modern", "modern full text", false, minutesAgo: 1);
+        var legacy = CreateItem("lean-legacy", "legacy full text", false, minutesAgo: 2);
+        var image = CreateImageItem("lean-image", "image-full", "image-thumb", minutesAgo: 3) with
+        {
+            OcrText = "invoice 483920", PreviewText = "截图"
+        };
+        foreach (var item in new[] { modern, legacy, image })
+        {
+            await repository.InsertAsync(item, CancellationToken.None);
+        }
+        await using (var connection = await database.ConnectionFactory.OpenConnectionAsync(CancellationToken.None))
+        {
+            await connection.ExecuteAsync(
+                "UPDATE ClipboardItems SET PinyinInitials = NULL WHERE Id = @Id;", new { Id = legacy.Id.ToString() });
+        }
+
+        var entries = await repository.ReadSearchIndexAsync(
+            new ClipboardSearchIndexPage(10, 0, ClipboardContentFilter.All, IncludeTextContent: false),
+            CancellationToken.None);
+
+        Assert.Equal([modern.Id, legacy.Id, image.Id], entries.Select(entry => entry.Id));
+        Assert.Null(entries[0].TextContent);
+        Assert.False(string.IsNullOrEmpty(entries[0].PinyinInitials));
+        Assert.Equal(legacy.TextContent, entries[1].TextContent);
+        Assert.Null(entries[2].TextContent);
+
+        var fullEntries = await repository.ReadSearchIndexAsync(
+            new ClipboardSearchIndexPage(10, 0, ClipboardContentFilter.All), CancellationToken.None);
+        Assert.Equal(modern.TextContent, fullEntries[0].TextContent);
     }
 
     [Fact]

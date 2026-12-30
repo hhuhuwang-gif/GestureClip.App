@@ -39,4 +39,25 @@ public sealed record ClipboardItem(
         : IsText
             ? "文本"
             : ContentType;
+
+    /// <summary>True when this image record has locally recognized OCR text.</summary>
+    public bool HasOcrText => IsImage && !string.IsNullOrWhiteSpace(OcrText);
+
+    /// <summary>Short one-line preview used for image rows: OCR text when available, otherwise a placeholder.</summary>
+    public string ImagePreviewText
+    {
+        get
+        {
+            if (!HasOcrText)
+            {
+                return "图片记录";
+            }
+
+            var collapsed = string.Join(' ', OcrText!.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            const int maxLength = 48;
+            return collapsed.Length <= maxLength
+                ? $"OCR：{collapsed}"
+                : $"OCR：{collapsed[..maxLength]}…";
+        }
+    }
 }

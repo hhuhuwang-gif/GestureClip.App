@@ -28,6 +28,8 @@ public sealed class ClipboardOverlaySmartSearchTests
 
         Assert.Equal(wechat.Id, viewModel.Items.Single().Id);
         Assert.Contains("拼音首字母", viewModel.StatusText);
+        Assert.NotEmpty(service.SearchIndexIncludeTextContent);
+        Assert.All(service.SearchIndexIncludeTextContent, include => Assert.False(include));
     }
 
     [Fact]
@@ -172,6 +174,8 @@ public sealed class ClipboardOverlaySmartSearchTests
 
         public IReadOnlyList<ClipboardItem>? LastCopiedItems { get; private set; }
 
+        public List<bool> SearchIndexIncludeTextContent { get; } = [];
+
         public bool IsCaptureEnabled => true;
 
         public DateTimeOffset? SuppressCaptureUntil => null;
@@ -199,9 +203,12 @@ public sealed class ClipboardOverlaySmartSearchTests
         }
 
         public Task<IReadOnlyList<ClipboardSearchEntry>> ReadSearchIndexAsync(
-            ClipboardSearchIndexPage page, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<ClipboardSearchEntry>>(_items.Skip(page.Offset).Take(page.Limit)
+            ClipboardSearchIndexPage page, CancellationToken cancellationToken)
+        {
+            SearchIndexIncludeTextContent.Add(page.IncludeTextContent);
+            return Task.FromResult<IReadOnlyList<ClipboardSearchEntry>>(_items.Skip(page.Offset).Take(page.Limit)
                 .Select(ClipboardSearchEntry.FromItem).ToArray());
+        }
 
         public Task<IReadOnlyList<ClipboardItem>> GetDisplayItemsAsync(
             IReadOnlyList<Guid> ids, CancellationToken cancellationToken)

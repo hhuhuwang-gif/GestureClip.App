@@ -90,7 +90,8 @@ public sealed partial class ClipboardOverlayViewModel
         }
 
         var candidates = await GetSmartSearchPoolAsync(
-            new SmartSearchPoolRequest(request.Revision, filter, request.Progress), cancellationToken);
+            new SmartSearchPoolRequest(
+                request.Revision, filter, IncludeTextContent: false, request.Progress), cancellationToken);
         var supplemented = await AppendPinyinMatchesAsync(
             new PinyinSearchRequest(primary, candidates, keyword.Trim()) { Revision = request.Revision }, cancellationToken);
         return new SearchPage(supplemented.Items, primary.Count, primary.Count == PageSize, supplemented.Status);

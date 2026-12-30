@@ -79,6 +79,15 @@ public interface IClipboardService : IClipboardSearchIndex
     }
 
     /// <summary>
+    /// Insert a normal (non-favorite) text history record, used when merging selected records into a new entry.
+    /// Returns the stored item, or null when the text was empty.
+    /// </summary>
+    Task<ClipboardItem?> AddTextRecordAsync(string text, CancellationToken cancellationToken)
+    {
+        return AddSnippetAsync(text, cancellationToken);
+    }
+
+    /// <summary>
     /// Edit a text history item in place (CopyQ-style). Returns the updated item,
     /// or null when the item does not exist / is not text / the text is empty.
     /// </summary>

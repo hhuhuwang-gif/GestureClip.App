@@ -58,6 +58,55 @@ public sealed partial class ClipboardOverlayViewModel
     }
 
     /// <summary>
+    /// Copies the locally recognized OCR text of the selected image record(s) as plain text.
+    /// OCR runs when an image is captured; this method never uploads or re-recognizes anything.
+    /// </summary>
+    public async Task<bool> CopySelectedOcrTextAsync(IReadOnlyList<ClipboardItem> selectedItems)
+    {
+        if (selectedItems.Count == 0)
+        {
+            return false;
+        }
+
+        var ocrItems = selectedItems.Where(item => item.HasOcrText).ToList();
+        if (ocrItems.Count == 0)
+        {
+            StatusText = "选中的记录没有图片 OCR 文字";
+            return false;
+        }
+
+        try
+        {
+            ErrorMessage = null;
+            var copies = ocrItems.Select(item =>
+            {
+                var text = item.OcrText!.Trim();
+                return item with
+                {
+                    ContentType = "text",
+                    TextContent = text,
+                    PreviewText = text.Length > TextPreviewLength ? text[..TextPreviewLength] : text,
+                    ThumbnailContent = null,
+                    OcrText = null
+                };
+            }).ToList();
+
+            await _clipboardService.CopyItemsAsync(copies, CancellationToken.None);
+            MarkItemsUsed(ocrItems.Select(item => item.Id).ToArray());
+            StatusText = copies.Count == 1
+                ? "已复制图片中的文字（OCR）· 面板未关闭"
+                : $"已合并复制 {copies.Count} 张图片的文字（OCR）· 面板未关闭";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"复制图片文字失败：{ex.Message}";
+            StatusText = "复制图片文字失败";
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Copies the selected items to the clipboard as real files (text → .txt, image → .png),
     /// so they can be pasted straight into Explorer. Files land in the local exports folder.
     /// </summary>

@@ -48,6 +48,47 @@ public sealed partial class ClipboardService
         return item;
     }
 
+    public async Task<ClipboardItem?> AddTextRecordAsync(string text, CancellationToken cancellationToken)
+    {
+        var trimmed = text?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return null;
+        }
+
+        var hash = _clipboardHashService.ComputeHash(trimmed);
+        var existing = await _clipboardRepository.FindByHashAsync(hash, cancellationToken);
+        if (existing is not null)
+        {
+            await _clipboardRepository.TouchAsync(existing.Id, cancellationToken);
+            MarkHistoryChanged();
+            _logger.LogInformation("Merged text record already exists; touched existing item.");
+            return existing;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var item = new ClipboardItem(
+            Guid.NewGuid(),
+            "text",
+            trimmed,
+            CreatePreview(trimmed),
+            hash,
+            _clipboardHashService.ComputePlainTextHash(trimmed),
+            "GestureClip",
+            "gestureclip.merge",
+            false,
+            false,
+            false,
+            0,
+            now,
+            now,
+            null);
+        await _clipboardRepository.InsertAsync(item, cancellationToken);
+        MarkHistoryChanged();
+        _logger.LogInformation("Merged clipboard text record added. Length={Length}", trimmed.Length);
+        return item;
+    }
+
     public async Task<ClipboardItem?> UpdateTextContentAsync(Guid id, string text, CancellationToken cancellationToken)
     {
         var trimmed = text?.Trim();
