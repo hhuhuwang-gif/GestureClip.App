@@ -52,6 +52,42 @@
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-ui-performance.ps1
 ```
 
+## 第二轮实测（2026-12-30，Release，`check-ui-performance.ps1 -Runs 3`，真实 252 MB 历史库）
+
+| 指标（3 次中位） | 优化前 | 优化后 | 变化 |
+| --- | --- | --- | --- |
+| `starting → started` | 2451 ms | **1697 ms** | -754 ms（-30.8%） |
+| `SettingsWindow constructed in` | 996 ms | **449 ms** | -547 ms |
+| `Settings window ready in [cold]` | 1717 ms | **1141 ms** | -576 ms |
+
+- 新增 `--trace-ui` 临时分段埋点显示：`SettingsViewModel` 构造里 `InitializeMaintenance()`
+  同步执行了 `LoadMaintenanceStateAsync()`，其中 `LoadSnippetLibraryAsync()` 调用的
+  `IClipboardService.GetAllAsync()` 在 UI 线程同步读出全部历史（含全文与缩略图），
+  在 252 MB 数据库上实测占 **1083 ms**；其余构造步骤合计约 75 ms，设置读取仅 9 ms。
+- 修复：维护页的数据读取（`GetAllAsync` 与数据库快照）放入 `Task.Run` 后台线程，
+  `await` 后回到捕获的 UI 线程再更新集合与属性；构造返回后维护数据仍会自动加载，
+  启动顺序与服务依赖不变。复测 `commands+maintenance` 分段 1083 ms → 4 ms。
+- 回归测试：`SettingsViewModelTests.Maintenance_load_reads_clipboard_history_off_constructing_thread`
+  记录 `GetAllAsync` 调用线程，断言不在构造线程上执行；`--filter SettingsViewModelTests` 59 通过。
+
+## 第二轮大历史实测（2026-12-30，Release，临时真实 SQLite 基准：10000 条文本 + 1000 张带缩略图/OCR 图片，迁移 1–11，经 `ClipboardOverlayViewModel`，预热后 9 次，每次新 VM）
+
+| 指标（9 次中位） | 优化前 | 优化后 | 变化 |
+| --- | --- | --- | --- |
+| 拼音首字母首次搜索 `fp`（约 220 条命中） | 141.1 ms / P95 162.6 ms | **80.8 ms / P95 113.6 ms** | -42.7% / -30.1% |
+| 首屏空查询 | 0.5 ms / P95 1.2 ms | 0.5 ms / P95 0.9 ms | 持平 |
+| 中文首次搜索「发票」 | 5.6 ms / P95 9.1 ms | 5.6 ms / P95 10.1 ms | 持平 |
+| 图片分类首屏 | 0.5 ms / P95 0.9 ms | 0.5 ms / P95 1.0 ms | 持平 |
+
+- 剖面（单次首次搜索）：优化前 total 121.5 ms，其中 search 25.5 ms、搜索池分页读取 80.6 ms、命中详情回读 6.9 ms；
+  优化后 total 76.9 ms，其中 search 18.6 ms、搜索池分页读取 36.2 ms、命中详情回读 4.8 ms。
+- 优化：`ClipboardSearchIndexPage` 新增 `IncludeTextContent`（默认 true）；拼音搜索的搜索池只读取
+  `PinyinInitials`（不再为 1.1 万行搬运完整正文），旧数据缺少 `PinyinInitials` 时仍回退读取正文；
+  正则搜索保留完整正文；索引读取改为 `SqliteDataReader` 直接流式构造条目，移除 Dapper 中间对象；
+  字面重复过滤移到命中详情回读之后，状态按过滤后数量计数。
+- 回归测试：仓库 lean/旧数据回退、VM 回读后去重、fake 断言拼音搜索请求 `IncludeTextContent == false`；
+  定向筛选 `ClipboardRepositoryTests|ClipboardOverlaySmartSearchTests|ClipboardOverlayViewModelTests|ClipboardOverlayResponsivenessTests` 113 通过。
+
 ## 已知结论
 
 - 8 个 `TabItem` 的内容是内联 XAML，**全部在 `InitializeComponent` 时构造**，只有被选中的那个参与布局。
@@ -67,6 +103,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-ui-performan
 - 托盘菜单原来在 `Initialize` 里预建一遍，而 `ContextMenuStrip.Opening` 每次都会 `RebuildMenu()`，
   那次预建是纯重复。已移除，首次右键时按当时的设置快照生成；顺带清空启动路径上的菜单项构建。
   实测菜单项构建只占 20~25 ms，**它不是托盘 78 ms 的大头**，大头是 WinForms 首次初始化。
-- 启动的大头已经定位清楚（见上表），没有「单点巨坑」。剩余空间只能靠**重排启动顺序**
-  ——把 DB 迁移、播种、剪贴板监听挪到设置窗 `Show()` 之后（它们都不是首帧必需），
-  预计可省 200 ms 左右，但要先确认没有服务在启动期依赖这些数据。
+- 启动的大头已经定位清楚（见上表），没有「单点巨坑」。此前预计的「重排启动顺序」并非
+  最大热点；2026-12-30 第二轮实测发现最大单点是设置窗 ViewModel 构造时同步读取整库剪贴板历史
+  （1083 ms），已改为后台线程读取（见上节），启动中位从 2451 ms 降到 1697 ms。
+  如需继续压缩，可在 `--trace-ui` 下复查各分段后再决定是否重排 DB/播种/监听顺序。

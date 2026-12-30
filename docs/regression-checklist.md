@@ -37,8 +37,14 @@ Use this checklist before publishing a build.
 ## Screenshots
 
 - Ctrl + Shift + PrintScreen opens the region overlay.
-- Dragging a region saves a PNG to clipboard history.
-- Clicking captures the window under the cursor.
+- Dragging a region shows the action toolbar (完成 / 长截图 / 重选区域 / 窗口截图 / 取消); 完成 or Enter saves the cropped PNG to clipboard history.
+- Choosing 长截图 on the toolbar starts scroll stitching from the selected region.
+- Choosing 重选区域 clears the selection; choosing 窗口截图 switches to click-a-window mode.
+- Dragging a region and choosing 完成 saves a PNG to clipboard history.
+- Hovering highlights the window under the cursor with its size; clicking or pressing Enter captures it.
+- Clicking without dragging captures the window under the cursor.
+- Long screenshot wheel scroll scales with selection height and retries briefly when scrolling is still settling.
+- Long screenshot waits for smooth scrolling to settle before matching, ignores fixed headers/footers and the scrollbar area, and tolerates minor subpixel rendering noise.
 - Esc and right-click cancel without writing to the clipboard.
 - Window screenshot and long screenshot work from Settings and the tray.
 - Long screenshot automatic scroll failure shows Continue / Finish / Cancel; Cancel writes nothing and Finish keeps captured frames.
