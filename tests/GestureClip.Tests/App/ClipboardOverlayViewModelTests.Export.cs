@@ -34,7 +34,8 @@ public sealed partial class ClipboardOverlayViewModelTests
             Assert.Contains("# 剪贴板选中汇总", markdown);
             Assert.Contains("- 共 2 条记录", markdown);
             Assert.Contains("## 1. 文本", markdown);
-            Assert.Contains("- 时间：2026-12-30 09:30:00", markdown);
+            var expectedLocalTime = text.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
+            Assert.Contains($"- 时间：{expectedLocalTime}", markdown);
             Assert.Contains("- 来源：WINWORD.EXE", markdown);
             Assert.Contains("第一行\n第二行", markdown);
             Assert.Contains("## 2. 图片", markdown);
