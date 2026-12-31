@@ -893,12 +893,85 @@ public sealed class LongScreenshotCaptureServiceTests
         Assert.Empty(writer.Images);
     }
 
+    [Fact]
+    public async Task CaptureLong_success_reports_completion_feedback_once()
+    {
+        var source = new FakeDocumentCaptureSource { DocumentHeight = 50 };
+        var wheel = new FakeWheelSynthesizer
+        {
+            OnWheel = (_, _, _) => source.ScrollOffset =
+                Math.Min(source.DocumentHeight - source.FrameHeight, source.ScrollOffset + 10)
+        };
+        var feedback = new FakeLongScreenshotFeedback();
+        var service = CreateService(
+            source,
+            new FakeSelector(),
+            new FakeClipboardWriter(),
+            wheel,
+            new FakeScrollPrompt(),
+            feedback);
+
+        var result = await service.CaptureLongAsync();
+
+        Assert.Equal(LongScreenshotEndReason.NoNewContent, result.Reason);
+        var notified = Assert.Single(feedback.Results);
+        Assert.Equal(result, notified);
+    }
+
+    [Fact]
+    public async Task CaptureLong_failures_report_feedback_but_cancel_does_not()
+    {
+        var source = new FakeDocumentCaptureSource { FailNextCapture = true };
+        var writer = new FakeClipboardWriter();
+        var feedback = new FakeLongScreenshotFeedback();
+        var service = CreateService(
+            source,
+            new FakeSelector(),
+            writer,
+            new FakeWheelSynthesizer(),
+            new FakeScrollPrompt { Handler = (_, _) => ManualScrollDecision.Finish },
+            feedback);
+
+        var failed = await service.CaptureLongAsync();
+        Assert.Equal(LongScreenshotEndReason.Failed, failed.Reason);
+
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        var cancelled = await service.CaptureLongAsync(cts.Token);
+        Assert.Equal(LongScreenshotEndReason.Cancelled, cancelled.Reason);
+
+        Assert.Equal([LongScreenshotEndReason.Failed], feedback.Results.Select(item => item.Reason));
+    }
+
+    [Fact]
+    public async Task CaptureRegion_long_flow_reports_completion_feedback()
+    {
+        var source = new FakeDocumentCaptureSource();
+        var feedback = new FakeLongScreenshotFeedback();
+        var writer = new FakeClipboardWriter();
+        var service = CreateService(
+            source,
+            new FakeSelector(),
+            writer,
+            new FakeWheelSynthesizer(),
+            new FakeScrollPrompt { Handler = (_, _) => ManualScrollDecision.Finish },
+            feedback);
+
+        var ok = await service.CaptureRegionAsync();
+
+        Assert.True(ok);
+        var notified = Assert.Single(feedback.Results);
+        Assert.True(notified.Succeeded);
+        Assert.True(notified.Width > 0 && notified.Height > 0);
+    }
+
     private static ScreenshotCaptureService CreateService(
         FakeDocumentCaptureSource source,
         FakeSelector selector,
         FakeClipboardWriter writer,
         FakeWheelSynthesizer wheel,
-        FakeScrollPrompt prompt) =>
+        FakeScrollPrompt prompt,
+        ILongScreenshotFeedback? feedback = null) =>
         new(
             source,
             selector,
@@ -906,7 +979,8 @@ public sealed class LongScreenshotCaptureServiceTests
             prompt,
             wheel,
             NullLogger<ScreenshotCaptureService>.Instance,
-            TimeSpan.Zero);
+            TimeSpan.Zero,
+            feedback);
 
     private static (byte B, byte G, byte R) DocumentPixel(int documentRow, int x, int seed) =>
         ((byte)((documentRow * 13 + x * 5 + seed) % 256),
@@ -1067,6 +1141,17 @@ public sealed class LongScreenshotCaptureServiceTests
         {
             Calls.Add((capturedFrames, currentHeight));
             return Task.FromResult(Handler?.Invoke(capturedFrames, currentHeight) ?? ManualScrollDecision.Finish);
+        }
+    }
+
+    private sealed class FakeLongScreenshotFeedback : ILongScreenshotFeedback
+    {
+        public List<LongScreenshotResult> Results { get; } = [];
+
+        public Task NotifyAsync(LongScreenshotResult result)
+        {
+            Results.Add(result);
+            return Task.CompletedTask;
         }
     }
 

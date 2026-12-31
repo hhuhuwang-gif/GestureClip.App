@@ -43,7 +43,8 @@ public sealed class DatabaseInitializer
             new SqlMigration(8, "clipboard_recent_activity_index", ClipboardRecentActivityIndexMigration.Sql),
             new SqlMigration(9, "clipboard_fts_and_pinyin", ClipboardFtsMigration.Sql),
             new SqlMigration(10, "clipboard_fts_text_only", ClipboardFtsTextOnlyMigration.Sql),
-            new SqlMigration(11, "clipboard_snippet_group", ClipboardSnippetGroupMigration.Sql)
+            new SqlMigration(11, "clipboard_snippet_group", ClipboardSnippetGroupMigration.Sql),
+            new SqlMigration(12, "clipboard_pinyin_index", ClipboardPinyinIndexMigration.Sql)
         }, cancellationToken);
 
         await _ftsBackfill.InitializeAsync(cancellationToken);

@@ -20,7 +20,9 @@ public sealed partial class AppLifecycleService
             UiTrace.Report($"SettingsWindow constructed in {UiTrace.ElapsedMillisecondsSince(startedAt)} ms");
         }
 
+        var showWatch = UiTrace.Restart();
         _settingsWindow.Show();
+        var showMs = UiTrace.ElapsedMillisecondsSince(showWatch);
         if (_settingsWindow.WindowState == WindowState.Minimized)
         {
             _settingsWindow.WindowState = WindowState.Normal;
@@ -34,6 +36,8 @@ public sealed partial class AppLifecycleService
 
         // Cold start is what users feel as "slow to open". Reporting construction and the total
         // separately tells us whether the cost sits in XAML inflation or in Show()/layout.
+        UiTrace.Report(
+            $"SettingsWindow Show {showMs} ms, activate+navigation {UiTrace.ElapsedMillisecondsSince(showWatch) - showMs} ms");
         UiTrace.Report(
             $"Settings window ready in {UiTrace.ElapsedMillisecondsSince(startedAt)} ms ({(createdNow ? "cold" : "warm")})");
         _logger.LogInformation("Settings window shown. Page={Page}", page ?? "default");

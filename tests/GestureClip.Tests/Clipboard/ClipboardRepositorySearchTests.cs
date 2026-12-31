@@ -145,7 +145,8 @@ public sealed class ClipboardRepositorySearchTests
                     new SqlMigration(5, "clipboard_image_thumbnails", ClipboardThumbnailMigration.Sql),
                     new SqlMigration(7, "clipboard_ocr_text", ClipboardOcrMigration.Sql),
                     new SqlMigration(9, "clipboard_fts_and_pinyin", ClipboardFtsMigration.Sql),
-                    new SqlMigration(11, "clipboard_snippet_group", ClipboardSnippetGroupMigration.Sql)
+                    new SqlMigration(11, "clipboard_snippet_group", ClipboardSnippetGroupMigration.Sql),
+                    new SqlMigration(12, "clipboard_pinyin_index", ClipboardPinyinIndexMigration.Sql)
                 ], CancellationToken.None);
             return new SearchDatabase(anchor);
         }

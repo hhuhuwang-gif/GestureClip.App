@@ -44,6 +44,31 @@ public sealed class ScreenshotPngToolsTests
         Assert.Null(ScreenshotPngTools.TryGetPixelSize([1, 2, 3]));
     }
 
+    [Fact]
+    public void RescaleToDisplaySize_converts_125_percent_capture_to_logical_pixels_with_96_dpi()
+    {
+        var png = CreatePng(10, 8, (_, _) => 7);
+
+        var rescaled = ScreenshotPngTools.RescaleToDisplaySize(png, 1.25);
+
+        Assert.NotNull(rescaled);
+        Assert.Equal((8, 6), ScreenshotPngTools.TryGetPixelSize(rescaled!));
+        using var stream = new MemoryStream(rescaled!);
+        var frame = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0];
+        Assert.Equal(96.0, frame.DpiX, 1);
+        Assert.Equal(96.0, frame.DpiY, 1);
+    }
+
+    [Fact]
+    public void RescaleToDisplaySize_leaves_unscaled_capture_unchanged()
+    {
+        var png = CreatePng(10, 8, (_, _) => 7);
+
+        Assert.Same(png, ScreenshotPngTools.RescaleToDisplaySize(png, 1.0));
+        Assert.Same(png, ScreenshotPngTools.RescaleToDisplaySize(png, double.NaN));
+        Assert.Null(ScreenshotPngTools.RescaleToDisplaySize([], 1.25));
+    }
+
     private static byte[] CreatePng(int width, int height, Func<int, int, byte> blue)
     {
         var pixels = new byte[width * height * 4];

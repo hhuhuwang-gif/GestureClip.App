@@ -10,6 +10,10 @@ public interface IClipboardRepository : IClipboardSearchIndex
 
     Task<IReadOnlyList<ClipboardItem>> SearchAsync(string keyword, int limit, CancellationToken cancellationToken);
 
+    /// <summary>Fills persisted pinyin initials for legacy rows; returns rows updated in this batch.</summary>
+    Task<int> BackfillPinyinInitialsBatchAsync(int batchSize, CancellationToken cancellationToken) =>
+        Task.FromResult(0);
+
     Task<IReadOnlyList<ClipboardItem>> SearchAsync(string keyword, int limit, int offset, CancellationToken cancellationToken)
     {
         return offset <= 0

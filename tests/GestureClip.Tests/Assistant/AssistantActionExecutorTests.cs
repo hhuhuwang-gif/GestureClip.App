@@ -1,3 +1,4 @@
+using System.Globalization;
 using GestureClip.Core.Abstractions;
 using GestureClip.Core.Assistant;
 using GestureClip.Core.Clipboard;
@@ -162,6 +163,45 @@ public sealed class AssistantActionExecutorTests
         Assert.Equal(DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm"), writer.Text);
         var seconds = long.Parse(timestamp.PreviewText!);
         Assert.InRange(seconds, DateTimeOffset.UtcNow.AddMinutes(-1).ToUnixTimeSeconds(), DateTimeOffset.UtcNow.AddMinutes(1).ToUnixTimeSeconds());
+    }
+
+    [Fact]
+    public async Task Execute_csv_markdown_and_timestamp_conversions_and_report_invalid_timestamp()
+    {
+        var writer = new FakeClipboardWriter();
+        var executor = CreateExecutor(writer: writer, textReader: new FakeClipboardTextReader(" "));
+
+        var toMarkdown = await executor.ExecuteAsync(
+            new AssistantActionRequest(BuiltInAssistantActionCatalog.CsvToMarkdownId, InputText: "a,b\n1,2"),
+            CancellationToken.None);
+        Assert.True(toMarkdown.Success);
+        Assert.Equal("| a | b |\n| --- | --- |\n| 1 | 2 |", writer.Text);
+
+        var toCsv = await executor.ExecuteAsync(
+            new AssistantActionRequest(BuiltInAssistantActionCatalog.MarkdownToCsvId, InputText: "| a | b |\n| --- | --- |\n| 1 | \"x,y\" |"),
+            CancellationToken.None);
+        Assert.True(toCsv.Success);
+        Assert.Equal("a,b\n1,\"\"\"x,y\"\"\"", writer.Text);
+
+        var converted = await executor.ExecuteAsync(
+            new AssistantActionRequest(BuiltInAssistantActionCatalog.UnixToDateTimeId, InputText: "1798419900"),
+            CancellationToken.None);
+        Assert.True(converted.Success);
+        var expected = DateTimeOffset.FromUnixTimeSeconds(1798419900).ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+        Assert.Equal(expected, writer.Text);
+
+        var invalid = await executor.ExecuteAsync(
+            new AssistantActionRequest(BuiltInAssistantActionCatalog.UnixToDateTimeId, InputText: "tomorrow"),
+            CancellationToken.None);
+        Assert.False(invalid.Success);
+        Assert.Equal("invalid_timestamp", invalid.ErrorClass);
+        Assert.Contains("不是有效的 Unix 时间戳", invalid.Message);
+
+        var wrongLength = await executor.ExecuteAsync(
+            new AssistantActionRequest(BuiltInAssistantActionCatalog.UnixToDateTimeId, InputText: "17984199001234"),
+            CancellationToken.None);
+        Assert.False(wrongLength.Success);
+        Assert.Equal("invalid_timestamp", wrongLength.ErrorClass);
     }
 
     [Fact]

@@ -135,6 +135,106 @@ public sealed class ScreenshotCaptureServiceTests
         Assert.Single(writer.Images);
     }
 
+    [Fact]
+    public async Task CaptureRegion_rescales_output_to_display_size_on_scaled_displays()
+    {
+        var png = CreatePng(10, 8);
+        var source = new FakeCaptureSource
+        {
+            VirtualBounds = new ScreenshotRect(0, 0, 10, 8),
+            FullPng = png,
+            ScaleFactor = 1.25
+        };
+        var selector = new FakeSelector { Selection = new ScreenshotRect(0, 0, 10, 8) };
+        var writer = new FakeClipboardWriter();
+        var service = CreateService(source, selector, writer);
+
+        Assert.True(await service.CaptureRegionAsync());
+
+        var bytes = Convert.FromBase64String(Assert.Single(writer.Images));
+        Assert.Equal((8, 6), ScreenshotPngTools.TryGetPixelSize(bytes));
+    }
+
+    [Fact]
+    public async Task CaptureWindow_rescales_output_to_display_size_on_scaled_displays()
+    {
+        var png = CreatePng(10, 8);
+        var source = new FakeCaptureSource
+        {
+            WindowAtCursor = new ScreenshotRect(0, 0, 10, 8),
+            FullPng = png,
+            ScaleFactor = 1.5
+        };
+        var writer = new FakeClipboardWriter();
+        var service = CreateService(source, new FakeSelector(), writer);
+
+        Assert.True(await service.CaptureWindowAtCursorAsync());
+
+        var bytes = Convert.FromBase64String(Assert.Single(writer.Images));
+        Assert.Equal((7, 5), ScreenshotPngTools.TryGetPixelSize(bytes));
+    }
+
+    [Fact]
+    public async Task CaptureLong_rescales_stitched_output_and_reports_logical_size()
+    {
+        var png = CreatePng(10, 8);
+        var source = new FakeCaptureSource
+        {
+            VirtualBounds = new ScreenshotRect(0, 0, 10, 8),
+            FullPng = png,
+            ScaleFactor = 1.25
+        };
+        var selector = new FakeSelector
+        {
+            Selection = new ScreenshotRect(1, 1, 8, 6),
+            Action = ScreenshotSelectionAction.Long
+        };
+        var writer = new FakeClipboardWriter();
+        var service = new ScreenshotCaptureService(
+            source,
+            selector,
+            writer,
+            new FakeScrollPrompt { Decision = ManualScrollDecision.Finish },
+            new FakeWheelSynthesizer(),
+            NullLogger<ScreenshotCaptureService>.Instance,
+            TimeSpan.Zero);
+
+        var result = await service.CaptureLongAsync();
+
+        Assert.True(result.Succeeded);
+        Assert.Equal((6, 5), ScreenshotPngTools.TryGetPixelSize(result.Png!));
+        Assert.Equal(6, result.Width);
+        Assert.Equal(5, result.Height);
+        var bytes = Convert.FromBase64String(Assert.Single(writer.Images));
+        Assert.Equal((6, 5), ScreenshotPngTools.TryGetPixelSize(bytes));
+    }
+
+    [Fact]
+    public async Task CaptureLong_single_finish_reports_logical_size_on_scaled_displays()
+    {
+        var png = CreatePng(10, 8);
+        var source = new FakeCaptureSource
+        {
+            VirtualBounds = new ScreenshotRect(0, 0, 10, 8),
+            FullPng = png,
+            ScaleFactor = 1.25
+        };
+        var selector = new FakeSelector
+        {
+            Selection = new ScreenshotRect(0, 0, 10, 8),
+            Action = ScreenshotSelectionAction.Finish
+        };
+        var writer = new FakeClipboardWriter();
+        var service = CreateService(source, selector, writer);
+
+        var result = await service.CaptureLongAsync();
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(8, result.Width);
+        Assert.Equal(6, result.Height);
+        Assert.Equal((8, 6), ScreenshotPngTools.TryGetPixelSize(result.Png!));
+    }
+
     private static ScreenshotCaptureService CreateService(
         FakeCaptureSource source,
         FakeSelector selector,
@@ -181,6 +281,46 @@ public sealed class ScreenshotCaptureServiceTests
         }
     }
 
+    [Fact]
+    public async Task CaptureRegion_long_flow_notifies_completion_feedback()
+    {
+        var png = CreatePng(4, 4);
+        var source = new FakeCaptureSource { VirtualBounds = new ScreenshotRect(0, 0, 4, 4), FullPng = png };
+        var selector = new FakeSelector
+        {
+            Selection = new ScreenshotRect(1, 1, 2, 2),
+            Action = ScreenshotSelectionAction.Long
+        };
+        var writer = new FakeClipboardWriter();
+        var feedback = new FakeFeedback();
+        var service = new ScreenshotCaptureService(
+            source,
+            selector,
+            writer,
+            new FakeScrollPrompt { Decision = ManualScrollDecision.Finish },
+            new FakeWheelSynthesizer(),
+            NullLogger<ScreenshotCaptureService>.Instance,
+            TimeSpan.Zero,
+            feedback);
+
+        Assert.True(await service.CaptureRegionAsync());
+
+        var notified = Assert.Single(feedback.Results);
+        Assert.True(notified.Succeeded);
+        Assert.Equal((2, 2), (notified.Width, notified.Height));
+    }
+
+    private sealed class FakeFeedback : ILongScreenshotFeedback
+    {
+        public List<LongScreenshotResult> Results { get; } = [];
+
+        public Task NotifyAsync(LongScreenshotResult result)
+        {
+            Results.Add(result);
+            return Task.CompletedTask;
+        }
+    }
+
     private static byte[] CreatePng(int width, int height)
     {
         var pixels = new byte[width * height * 4];
@@ -211,9 +351,12 @@ public sealed class ScreenshotCaptureServiceTests
         public ScreenshotRect VirtualBounds { get; set; }
         public ScreenshotRect? WindowAtCursor { get; set; }
         public byte[]? FullPng { get; set; }
+        public double ScaleFactor { get; set; } = 1.0;
         public List<ScreenshotRect> CapturedBounds { get; } = [];
 
         public ScreenshotRect GetVirtualScreenBounds() => VirtualBounds;
+
+        public double GetCaptureScaleFactor() => ScaleFactor;
 
         public byte[]? CapturePng(ScreenshotRect bounds)
         {

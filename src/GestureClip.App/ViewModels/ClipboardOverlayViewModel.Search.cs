@@ -83,6 +83,18 @@ public sealed partial class ClipboardOverlayViewModel
             return await QueryRegexSearchAsync(request, pattern, cancellationToken);
         }
 
+        if (ShouldAugmentWithPinyin(keyword))
+        {
+            var trimmedKeyword = keyword.Trim();
+            var indexedMatches = await _clipboardService.FindPinyinMatchesAsync(
+                trimmedKeyword, filter, cancellationToken);
+            if (indexedMatches is not null)
+            {
+                return await BuildIndexedPinyinSearchPageAsync(
+                    trimmedKeyword, indexedMatches, request.Revision, cancellationToken);
+            }
+        }
+
         var primary = await _clipboardService.SearchAsync(keyword, PageSize, 0, filter, cancellationToken);
         if (!ShouldAugmentWithPinyin(keyword))
         {
@@ -95,6 +107,26 @@ public sealed partial class ClipboardOverlayViewModel
         var supplemented = await AppendPinyinMatchesAsync(
             new PinyinSearchRequest(primary, candidates, keyword.Trim()) { Revision = request.Revision }, cancellationToken);
         return new SearchPage(supplemented.Items, primary.Count, primary.Count == PageSize, supplemented.Status);
+    }
+
+    private async Task<SearchPage> BuildIndexedPinyinSearchPageAsync(
+        string keyword, IReadOnlyList<Guid> matchedIds, long revision, CancellationToken cancellationToken)
+    {
+        var displayItems = await ReadSearchMatchesAsync(matchedIds, revision, cancellationToken);
+        var literal = new List<ClipboardItem>();
+        var supplemental = new List<ClipboardItem>();
+        foreach (var item in displayItems)
+        {
+            if (MatchesLiteralKeyword(item, keyword)) literal.Add(item);
+            else supplemental.Add(item);
+        }
+
+        var primaryCount = Math.Min(literal.Count, PageSize);
+        var items = new List<ClipboardItem>(primaryCount + supplemental.Count);
+        for (var index = 0; index < primaryCount; index++) items.Add(literal[index]);
+        items.AddRange(supplemental);
+        return new SearchPage(items, primaryCount, literal.Count >= PageSize,
+            $"已搜索全部历史 · 含 {supplemental.Count} 条拼音首字母匹配");
     }
 
     private void CommitSearchPage(SearchPage page, long revision)

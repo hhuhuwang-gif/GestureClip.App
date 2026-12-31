@@ -75,6 +75,12 @@ public sealed class ScreenshotContractTests
         Assert.Contains("SynthesizeWheel", serviceCode);
         Assert.Contains("ManualScrollDecision", serviceCode);
         Assert.Contains("LongScreenshotStitcher", serviceCode);
+        Assert.Contains("RescaleToDisplaySize", serviceCode);
+        Assert.Contains("GetCaptureScaleFactor", serviceCode);
+        Assert.Contains("GetDpiForSystem", captureSourceCode);
+        Assert.Contains("ILongScreenshotFeedback, LongScreenshotFeedbackService", appDi);
+        Assert.Contains("NotifyLongScreenshotAsync", serviceCode);
+        Assert.Contains("_feedback.NotifyAsync", serviceCode);
     }
 
     [Fact]

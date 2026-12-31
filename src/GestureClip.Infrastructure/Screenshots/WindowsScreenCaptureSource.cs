@@ -39,6 +39,19 @@ public sealed class WindowsScreenCaptureSource : IScreenCaptureSource
         _logger = logger;
     }
 
+    public double GetCaptureScaleFactor()
+    {
+        try
+        {
+            var dpi = GetDpiForSystem();
+            return dpi >= 96 ? dpi / 96.0 : 1.0;
+        }
+        catch
+        {
+            return 1.0;
+        }
+    }
+
     public ScreenshotRect GetVirtualScreenBounds()
     {
         var x = GetSystemMetrics(SmXVirtualScreen);
@@ -341,6 +354,9 @@ public sealed class WindowsScreenCaptureSource : IScreenCaptureSource
 
     [DllImport("user32.dll")]
     private static extern int GetSystemMetrics(int index);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForSystem();
 
     [DllImport("user32.dll")]
     private static extern IntPtr WindowFromPoint(Point point);

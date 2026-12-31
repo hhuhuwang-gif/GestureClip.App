@@ -38,6 +38,19 @@ public sealed class QuickActionCenterViewModelTests
     }
 
     [Fact]
+    public void Search_finds_csv_markdown_and_timestamp_conversion_actions()
+    {
+        var vm = CreateViewModel();
+
+        vm.SearchText = "csv";
+        Assert.Contains(vm.FilteredActions, action => action.Id == BuiltInAssistantActionCatalog.CsvToMarkdownId);
+        Assert.Contains(vm.FilteredActions, action => action.Id == BuiltInAssistantActionCatalog.MarkdownToCsvId);
+
+        vm.SearchText = "时间戳";
+        Assert.Contains(vm.FilteredActions, action => action.Id == BuiltInAssistantActionCatalog.UnixToDateTimeId);
+    }
+
+    [Fact]
     public void MoveSelection_wraps_within_filtered_list()
     {
         var vm = CreateViewModel();

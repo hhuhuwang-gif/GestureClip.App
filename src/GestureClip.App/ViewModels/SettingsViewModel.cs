@@ -188,6 +188,7 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
         IDatabaseMaintenanceService? databaseMaintenanceService = null,
         IScreenshotService? screenshotService = null)
     {
+        var constructWatch = GestureClip.App.Diagnostics.UiTrace.Restart();
         _settingsService = settingsService;
         _themeService = themeService;
         _mouseGestureService = mouseGestureService;
@@ -216,13 +217,19 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
         _screenshotService = screenshotService;
         GestureActionOptionsView = CollectionViewSource.GetDefaultView(GestureActionOptions);
         GestureActionOptionsView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(GestureActionOptionViewModel.Category)));
+        var actionOptionsMs = GestureClip.App.Diagnostics.UiTrace.ElapsedMillisecondsSince(constructWatch);
+        var permissionWatch = GestureClip.App.Diagnostics.UiTrace.Restart();
         DatabasePath = paths.DatabasePath;
         LogDirectory = paths.LogDirectory;
         AppDataPath = paths.RootDirectory;
         PermissionStatus = permissionService.GetCurrentStatus();
+        var permissionMs = GestureClip.App.Diagnostics.UiTrace.ElapsedMillisecondsSince(permissionWatch);
+        var toggleWatch = GestureClip.App.Diagnostics.UiTrace.Restart();
         var toggles = _featureToggleService.GetSnapshot();
+        var toggleMs = GestureClip.App.Diagnostics.UiTrace.ElapsedMillisecondsSince(toggleWatch);
         _clipboardCaptureEnabled = toggles.ClipboardCaptureEnabled;
         _gestureEnabled = toggles.GestureEnabled;
+        var settingsBlockWatch = GestureClip.App.Diagnostics.UiTrace.Restart();
         _gestureShowOverlay = _settingsService.Get(SettingKeys.GestureShowOverlay, true);
         _gestureDebugEnabled = _settingsService.Get(SettingKeys.GestureDebugEnabled, false);
         _gestureCloseWindowEnabled = _settingsService.Get(SettingKeys.GestureCloseWindowEnabled, false);
@@ -332,6 +339,8 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
         _snippet1Text = _settingsService.Get(SettingKeys.GestureSnippet1Text, "好的，收到。");
         _snippet2Text = _settingsService.Get(SettingKeys.GestureSnippet2Text, "请查收，谢谢。");
         _snippet3Text = _settingsService.Get(SettingKeys.GestureSnippet3Text, "稍后回复您。");
+        var settingsGetMs = GestureClip.App.Diagnostics.UiTrace.ElapsedMillisecondsSince(settingsBlockWatch);
+        var tailWatch = GestureClip.App.Diagnostics.UiTrace.Restart();
         _gestureDiagnostics = _mouseGestureService.Diagnostics;
         _startWithWindows = _startupService.IsEnabled();
         _themeModeIndex = (int)AppThemeService.ParsePreference(
@@ -340,6 +349,8 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
         StartupModeWarning = _startupService.IsDevelopmentRunMode()
             ? "当前看起来是开发运行路径，开机自启建议在发布版中开启。"
             : "";
+        var tailMs = GestureClip.App.Diagnostics.UiTrace.ElapsedMillisecondsSince(tailWatch);
+        var commandsWatch = GestureClip.App.Diagnostics.UiTrace.Restart();
         AddBlacklistItemCommand = new AsyncRelayCommand(_ => AddBlacklistItemAsync());
         AddSmartPasteRuleCommand = new AsyncRelayCommand(_ => AddSmartPasteRuleAsync());
         AddForegroundSmartPasteRuleCommand = new AsyncRelayCommand(_ => AddForegroundSmartPasteRuleAsync());
@@ -376,7 +387,11 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
         ApplyWorkstationTemplateCommand = new RelayCommand(ApplyWorkstationTemplate);
         OpenLogDirectoryCommand = new RelayCommand(_ => OpenDirectory(LogDirectory));
         OpenDataDirectoryCommand = new RelayCommand(_ => OpenDirectory(AppDataPath));
+        var commandsMs = GestureClip.App.Diagnostics.UiTrace.ElapsedMillisecondsSince(commandsWatch);
+        var maintenanceWatch = GestureClip.App.Diagnostics.UiTrace.Restart();
         InitializeMaintenance();
+        var maintenanceMs = GestureClip.App.Diagnostics.UiTrace.ElapsedMillisecondsSince(maintenanceWatch);
+        var fireAndForgetWatch = GestureClip.App.Diagnostics.UiTrace.Restart();
         _diagnosticsTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _diagnosticsTimer.Tick += (_, _) => RefreshGestureDiagnostics();
         _diagnosticsTimer.Start();
@@ -385,10 +400,25 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
         _ = LoadWorkspaceRulesAsync();
         _ = RefreshDiagnosticsAsync();
         _ = RefreshClipboardStatsAsync();
+        var fireAndForgetSyncMs = GestureClip.App.Diagnostics.UiTrace.ElapsedMillisecondsSince(fireAndForgetWatch);
+        var cardsWatch = GestureClip.App.Diagnostics.UiTrace.Restart();
         RefreshGestureBindingCards();
         RefreshLeftButtonEnhancedBindings();
+        var cardsMs = GestureClip.App.Diagnostics.UiTrace.ElapsedMillisecondsSince(cardsWatch);
+        var changelogWatch = GestureClip.App.Diagnostics.UiTrace.Restart();
         LoadChangelogText();
+        var changelogMs = GestureClip.App.Diagnostics.UiTrace.ElapsedMillisecondsSince(changelogWatch);
+        var workerWatch = GestureClip.App.Diagnostics.UiTrace.Restart();
         _ = RefreshWorkerLevelAsync();
+        var workerSyncMs = GestureClip.App.Diagnostics.UiTrace.ElapsedMillisecondsSince(workerWatch);
+        var totalBeforeReportMs = GestureClip.App.Diagnostics.UiTrace.ElapsedMillisecondsSince(constructWatch);
+        GestureClip.App.Diagnostics.UiTrace.Report(
+            $"SettingsViewModel construct: actionOptions {actionOptionsMs} ms, permission {permissionMs} ms, " +
+            $"toggles {toggleMs} ms, settings {settingsGetMs} ms, tail {tailMs} ms, commands {commandsMs} ms, " +
+            $"maintenance {maintenanceMs} ms, fire-and-forget sync {fireAndForgetSyncMs} ms, " +
+            $"cards {cardsMs} ms, changelog {changelogMs} ms, worker sync {workerSyncMs} ms, " +
+            $"beforeReport {totalBeforeReportMs} ms, " +
+            $"total {GestureClip.App.Diagnostics.UiTrace.ElapsedMillisecondsSince(constructWatch)} ms");
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

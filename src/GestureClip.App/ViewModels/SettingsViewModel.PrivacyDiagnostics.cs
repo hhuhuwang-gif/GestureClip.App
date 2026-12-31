@@ -27,7 +27,7 @@ public sealed partial class SettingsViewModel
 
     private async Task LoadBlacklistAsync()
     {
-        var items = await _appBlacklistService.GetAllAsync(CancellationToken.None);
+        var items = await Task.Run(() => _appBlacklistService.GetAllAsync(CancellationToken.None));
         AppBlacklistItems.Clear();
         foreach (var item in items)
         {
@@ -59,7 +59,7 @@ public sealed partial class SettingsViewModel
 
     private async Task RefreshDiagnosticsAsync()
     {
-        Diagnostics = await _diagnosticsService.GetSnapshotAsync(CancellationToken.None);
+        Diagnostics = await Task.Run(() => _diagnosticsService.GetSnapshotAsync(CancellationToken.None));
     }
 
 
@@ -133,7 +133,7 @@ public sealed partial class SettingsViewModel
 
     private async Task LoadSmartPasteRulesAsync()
     {
-        var items = await _appSmartPasteRuleService.GetAllAsync(CancellationToken.None);
+        var items = await Task.Run(() => _appSmartPasteRuleService.GetAllAsync(CancellationToken.None));
         AppSmartPasteRules.Clear();
         foreach (var item in items)
         {
@@ -213,7 +213,7 @@ public sealed partial class SettingsViewModel
             return;
         }
 
-        var items = await _appWorkspaceRuleService.GetAllAsync(CancellationToken.None);
+        var items = await Task.Run(() => _appWorkspaceRuleService.GetAllAsync(CancellationToken.None));
         AppWorkspaceRules.Clear();
         foreach (var item in items)
         {

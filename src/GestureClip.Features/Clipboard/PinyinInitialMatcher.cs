@@ -86,14 +86,21 @@ public static class PinyinInitialMatcher
 
     /// <summary>
     /// Builds the persisted three-field initials string (preview, text, OCR) separated by U+0001.
-    /// Empty fields are empty segments so the layout is stable.
+    /// Empty fields are empty segments so the layout is stable. When the preview is a prefix of
+    /// the full text its initials are already a prefix of the text initials, so the preview
+    /// segment is left empty to keep the indexed value smaller without changing matches.
     /// </summary>
     public static string BuildCombinedInitials(string? previewText, string? textContent, string? ocrText)
     {
+        var preview = previewText ?? string.Empty;
+        var text = textContent ?? string.Empty;
+        var previewInitials = text.StartsWith(preview, StringComparison.Ordinal)
+            ? string.Empty
+            : BuildInitialSequence(preview);
         return string.Concat(
-            BuildInitialSequence(previewText ?? string.Empty),
+            previewInitials,
             "\u0001",
-            BuildInitialSequence(textContent ?? string.Empty),
+            BuildInitialSequence(text),
             "\u0001",
             BuildInitialSequence(ocrText ?? string.Empty));
     }

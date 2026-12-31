@@ -67,17 +67,29 @@ public partial class SettingsWindow : Window
         var xamlWatch = System.Diagnostics.Stopwatch.StartNew();
         InitializeComponent();
         Diagnostics.UiTrace.Report($"SettingsWindow XAML load {xamlWatch.ElapsedMilliseconds} ms");
+        var dataContextWatch = Diagnostics.UiTrace.Restart();
         DataContext = viewModel;
+        Diagnostics.UiTrace.Report($"SettingsWindow DataContext {Diagnostics.UiTrace.ElapsedMillisecondsSince(dataContextWatch)} ms");
+        var placementWatch = Diagnostics.UiTrace.Restart();
         RestoreWindowPlacement();
-        Loaded += (_, _) => _windowPlacementReady = true;
+        Diagnostics.UiTrace.Report($"SettingsWindow placement {Diagnostics.UiTrace.ElapsedMillisecondsSince(placementWatch)} ms");
+        Loaded += (_, _) =>
+        {
+            _windowPlacementReady = true;
+            Diagnostics.UiTrace.Report($"SettingsWindow Loaded ({Diagnostics.UiTrace.ElapsedMillisecondsSince(_sourceInitWatch)} ms after source init)");
+        };
         LocationChanged += (_, _) => SaveWindowPlacement();
         SizeChanged += (_, _) => SaveWindowPlacement();
         StateChanged += (_, _) => SaveWindowPlacement();
         Closed += (_, _) => SaveWindowPlacement();
     }
 
+    private long _sourceInitWatch;
+
     protected override void OnSourceInitialized(EventArgs e)
     {
+        _sourceInitWatch = Diagnostics.UiTrace.Restart();
+        var sourceInitWatch = _sourceInitWatch;
         base.OnSourceInitialized(e);
         EnableTaskbarMinimizeBehavior();
         EnableBorderlessResize();
@@ -91,6 +103,13 @@ public partial class SettingsWindow : Window
         // Ensure template names are available for rail chevron
         ToggleRailButton?.ApplyTemplate();
         UpdateRailToggleGlyph(collapsed: false);
+        Diagnostics.UiTrace.Report($"SettingsWindow OnSourceInitialized {Diagnostics.UiTrace.ElapsedMillisecondsSince(sourceInitWatch)} ms");
+    }
+
+    protected override void OnContentRendered(EventArgs e)
+    {
+        base.OnContentRendered(e);
+        Diagnostics.UiTrace.Report($"SettingsWindow ContentRendered ({Diagnostics.UiTrace.ElapsedMillisecondsSince(_sourceInitWatch)} ms after source init)");
     }
 
     private bool IsDarkSurface()

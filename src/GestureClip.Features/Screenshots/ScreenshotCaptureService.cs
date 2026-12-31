@@ -24,6 +24,7 @@ public sealed class ScreenshotCaptureService : IScreenshotService
     private readonly IScrollScreenshotPrompt _scrollPrompt;
     private readonly IRightClickSynthesizer _wheelSynthesizer;
     private readonly ILogger<ScreenshotCaptureService> _logger;
+    private readonly ILongScreenshotFeedback? _feedback;
     private readonly TimeSpan _scrollSettleDelay;
     private int _busy;
 
@@ -34,7 +35,8 @@ public sealed class ScreenshotCaptureService : IScreenshotService
         IScrollScreenshotPrompt scrollPrompt,
         IRightClickSynthesizer wheelSynthesizer,
         ILogger<ScreenshotCaptureService> logger,
-        TimeSpan? scrollSettleDelay = null)
+        TimeSpan? scrollSettleDelay = null,
+        ILongScreenshotFeedback? feedback = null)
     {
         _captureSource = captureSource;
         _regionSelector = regionSelector;
@@ -42,6 +44,7 @@ public sealed class ScreenshotCaptureService : IScreenshotService
         _scrollPrompt = scrollPrompt;
         _wheelSynthesizer = wheelSynthesizer;
         _logger = logger;
+        _feedback = feedback;
         _scrollSettleDelay = scrollSettleDelay ?? TimeSpan.FromMilliseconds(300);
     }
 
@@ -99,6 +102,7 @@ public sealed class ScreenshotCaptureService : IScreenshotService
                     bitmapWidth,
                     bitmapHeight,
                     cancellationToken);
+                await NotifyLongScreenshotAsync(longResult);
                 return longResult.Succeeded;
             }
 
@@ -109,7 +113,7 @@ public sealed class ScreenshotCaptureService : IScreenshotService
                 return false;
             }
 
-            await WriteToClipboardAsync(croppedPng, cancellationToken);
+            await WriteToClipboardAsync(PrepareOutputPng(croppedPng), cancellationToken);
             return true;
         }
         catch (OperationCanceledException)
@@ -151,7 +155,7 @@ public sealed class ScreenshotCaptureService : IScreenshotService
                 return false;
             }
 
-            await WriteToClipboardAsync(png, cancellationToken);
+            await WriteToClipboardAsync(PrepareOutputPng(png), cancellationToken);
             return true;
         }
         catch (OperationCanceledException)
@@ -177,68 +181,80 @@ public sealed class ScreenshotCaptureService : IScreenshotService
             return LongFailed();
         }
 
+        LongScreenshotResult result;
         try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var virtualScreen = _captureSource.GetVirtualScreenBounds();
-            if (virtualScreen.IsEmpty)
+            try
             {
-                _logger.LogWarning("Long screenshot failed because the virtual screen bounds are empty.");
-                return LongFailed();
+                cancellationToken.ThrowIfCancellationRequested();
+                result = await CaptureLongFromStartAsync(cancellationToken);
             }
-
-            var fullPng = _captureSource.CapturePng(virtualScreen);
-            if (fullPng is null || fullPng.Length == 0)
+            catch (OperationCanceledException)
             {
-                return LongFailed();
+                result = LongCancelled();
             }
-
-            var selection = await _regionSelector.SelectRegionAsync(fullPng, virtualScreen, cancellationToken);
-            if (selection is null || selection.Region.IsEmpty)
+            catch (Exception ex)
             {
-                return LongCancelled();
+                _logger.LogError(ex, "Long screenshot failed.");
+                result = LongFailed();
             }
-
-            if (!TryResolveSelectionBitmap(
-                    fullPng,
-                    virtualScreen,
-                    selection.Region,
-                    out var selectionBitmap,
-                    out var bitmapWidth,
-                    out var bitmapHeight))
-            {
-                return LongFailed();
-            }
-
-            if (selection.Action == ScreenshotSelectionAction.Finish)
-            {
-                return await CaptureSingleFromSelectionAsync(
-                    fullPng,
-                    selectionBitmap,
-                    cancellationToken);
-            }
-
-            return await CaptureLongFromSelectionAsync(
-                fullPng,
-                virtualScreen,
-                selectionBitmap,
-                bitmapWidth,
-                bitmapHeight,
-                cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            return LongCancelled();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Long screenshot failed.");
-            return LongFailed();
         }
         finally
         {
             Volatile.Write(ref _busy, 0);
         }
+
+        await NotifyLongScreenshotAsync(result);
+        return result;
+    }
+
+    private async Task<LongScreenshotResult> CaptureLongFromStartAsync(CancellationToken cancellationToken)
+    {
+        var virtualScreen = _captureSource.GetVirtualScreenBounds();
+        if (virtualScreen.IsEmpty)
+        {
+            _logger.LogWarning("Long screenshot failed because the virtual screen bounds are empty.");
+            return LongFailed();
+        }
+
+        var fullPng = _captureSource.CapturePng(virtualScreen);
+        if (fullPng is null || fullPng.Length == 0)
+        {
+            return LongFailed();
+        }
+
+        var selection = await _regionSelector.SelectRegionAsync(fullPng, virtualScreen, cancellationToken);
+        if (selection is null || selection.Region.IsEmpty)
+        {
+            return LongCancelled();
+        }
+
+        if (!TryResolveSelectionBitmap(
+                fullPng,
+                virtualScreen,
+                selection.Region,
+                out var selectionBitmap,
+                out var bitmapWidth,
+                out var bitmapHeight))
+        {
+            return LongFailed();
+        }
+
+        if (selection.Action == ScreenshotSelectionAction.Finish)
+        {
+            return await CaptureSingleFromSelectionAsync(
+                fullPng,
+                selectionBitmap,
+                cancellationToken);
+        }
+
+        return await CaptureLongFromSelectionAsync(
+            fullPng,
+            virtualScreen,
+            selectionBitmap,
+            bitmapWidth,
+            bitmapHeight,
+            cancellationToken);
     }
 
     private static bool TryResolveSelectionBitmap(
@@ -269,13 +285,15 @@ public sealed class ScreenshotCaptureService : IScreenshotService
             return LongFailed();
         }
 
-        await WriteToClipboardAsync(png, cancellationToken);
+        var outputPng = PrepareOutputPng(png);
+        await WriteToClipboardAsync(outputPng, cancellationToken);
+        var outputSize = ScreenshotPngTools.TryGetPixelSize(outputPng);
         return new LongScreenshotResult(
             LongScreenshotEndReason.Completed,
-            png,
+            outputPng,
             1,
-            selectionBitmap.Width,
-            selectionBitmap.Height);
+            outputSize?.Width ?? selectionBitmap.Width,
+            outputSize?.Height ?? selectionBitmap.Height);
     }
 
     private async Task<LongScreenshotResult> CaptureLongFromSelectionAsync(
@@ -524,14 +542,18 @@ public sealed class ScreenshotCaptureService : IScreenshotService
             return LongFailed();
         }
 
-        await WriteToClipboardAsync(png, cancellationToken);
+        var outputPng = PrepareOutputPng(png);
+        await WriteToClipboardAsync(outputPng, cancellationToken);
+        var outputSize = ScreenshotPngTools.TryGetPixelSize(outputPng);
+        var outputWidth = outputSize?.Width ?? stitcher.Width;
+        var outputHeight = outputSize?.Height ?? stitcher.Height;
         _logger.LogInformation(
             "Long screenshot copied to clipboard. Reason={Reason} Frames={Frames} Size={Width}x{Height}",
             reason,
             stitcher.FrameCount,
-            stitcher.Width,
-            stitcher.Height);
-        return new LongScreenshotResult(reason, png, stitcher.FrameCount, stitcher.Width, stitcher.Height);
+            outputWidth,
+            outputHeight);
+        return new LongScreenshotResult(reason, outputPng, stitcher.FrameCount, outputWidth, outputHeight);
     }
 
     private static LongScreenshotResult LongFailed() =>
@@ -539,6 +561,30 @@ public sealed class ScreenshotCaptureService : IScreenshotService
 
     private static LongScreenshotResult LongCancelled() =>
         new(LongScreenshotEndReason.Cancelled, null, 0, 0, 0);
+
+    /// <summary>
+    /// Captures are physical pixels; on a scaled display (e.g. 125% / 150%) they would render
+    /// larger than the screen in browsers and chats unless rescaled to logical (96-DPI) pixels.
+    /// </summary>
+    private byte[] PrepareOutputPng(byte[] pngBytes) =>
+        ScreenshotPngTools.RescaleToDisplaySize(pngBytes, _captureSource.GetCaptureScaleFactor()) ?? pngBytes;
+
+    private async Task NotifyLongScreenshotAsync(LongScreenshotResult result)
+    {
+        if (_feedback is null || result.Reason == LongScreenshotEndReason.Cancelled)
+        {
+            return;
+        }
+
+        try
+        {
+            await _feedback.NotifyAsync(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Long screenshot completion feedback failed.");
+        }
+    }
 
     private async Task WriteToClipboardAsync(byte[] pngBytes, CancellationToken cancellationToken)
     {

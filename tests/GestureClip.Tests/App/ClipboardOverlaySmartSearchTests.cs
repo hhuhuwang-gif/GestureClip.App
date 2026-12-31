@@ -123,6 +123,37 @@ public sealed class ClipboardOverlaySmartSearchTests
         Assert.Contains("JSON", viewModel.StatusText);
     }
 
+    [Fact]
+    public async Task Search_uses_indexed_pinyin_fast_path_with_literal_primary_page_first()
+    {
+        var literals = Enumerable.Range(0, 55).Select(index => TextItem($"fp literal {index}")).ToArray();
+        var pinyinOnly = Enumerable.Range(0, 3).Select(index => TextItem($"发票记录{index}")).ToArray();
+        var all = literals.Concat(pinyinOnly).ToArray();
+        var ids = pinyinOnly.Select(item => item.Id)
+            .Concat(literals.Reverse().Select(item => item.Id)).ToArray();
+        var service = new SmartSearchFakeService(all)
+        {
+            KeywordFilterEnabled = true,
+            IndexedPinyinMatchIds = ids
+        };
+        var viewModel = new ClipboardOverlayViewModel(service, TimeSpan.Zero);
+
+        viewModel.SearchText = "fp";
+        await WaitForAsync(() => viewModel.Items.Count == 53);
+
+        Assert.Equal(53, viewModel.Items.Count);
+        Assert.Equal(
+            literals.Reverse().Take(50).Select(item => item.Id),
+            viewModel.Items.Take(50).Select(item => item.Id));
+        Assert.Equal(
+            pinyinOnly.Select(item => item.Id),
+            viewModel.Items.Skip(50).Select(item => item.Id));
+        Assert.True(viewModel.HasMoreItems);
+        Assert.Contains("含 3 条拼音首字母匹配", viewModel.StatusText);
+        Assert.Empty(service.SearchIndexIncludeTextContent);
+        Assert.Equal(1, service.FindPinyinMatchesCalls);
+    }
+
     private static ClipboardItem TextItem(string text)
     {
         var now = DateTimeOffset.UtcNow;
@@ -176,6 +207,10 @@ public sealed class ClipboardOverlaySmartSearchTests
 
         public List<bool> SearchIndexIncludeTextContent { get; } = [];
 
+        public IReadOnlyList<Guid>? IndexedPinyinMatchIds { get; init; }
+
+        public int FindPinyinMatchesCalls { get; private set; }
+
         public bool IsCaptureEnabled => true;
 
         public DateTimeOffset? SuppressCaptureUntil => null;
@@ -208,6 +243,13 @@ public sealed class ClipboardOverlaySmartSearchTests
             SearchIndexIncludeTextContent.Add(page.IncludeTextContent);
             return Task.FromResult<IReadOnlyList<ClipboardSearchEntry>>(_items.Skip(page.Offset).Take(page.Limit)
                 .Select(ClipboardSearchEntry.FromItem).ToArray());
+        }
+
+        public Task<IReadOnlyList<Guid>?> FindPinyinMatchesAsync(
+            string keyword, ClipboardContentFilter filter, CancellationToken cancellationToken)
+        {
+            FindPinyinMatchesCalls++;
+            return Task.FromResult(IndexedPinyinMatchIds);
         }
 
         public Task<IReadOnlyList<ClipboardItem>> GetDisplayItemsAsync(

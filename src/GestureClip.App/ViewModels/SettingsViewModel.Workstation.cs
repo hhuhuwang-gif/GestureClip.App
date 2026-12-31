@@ -29,7 +29,8 @@ public sealed partial class SettingsViewModel
     {
         try
         {
-            var snapshot = await _workerLevelService.GetSnapshotAsync(CancellationToken.None);
+            // GetSnapshotAsync 首次会同步读取 3 个未缓存的设置键；放后台避免在构造/UI 线程上阻塞。
+            var snapshot = await Task.Run(() => _workerLevelService.GetSnapshotAsync(CancellationToken.None));
             WorkerLevelText = snapshot.LevelText;
             WorkerXpText = snapshot.XpText;
         }

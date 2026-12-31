@@ -257,4 +257,34 @@ public sealed partial class ThemeResourceTests
         Assert.Contains("合并为新记录", File.ReadAllText(FindRepositoryFile("HELP.md")));
         Assert.Contains("合并为新记录", File.ReadAllText(FindRepositoryFile("docs", "OFFICE_WORKFLOW.md")));
     }
+
+    [Fact]
+    public void ClipboardOverlay_exposes_batch_clean_pipeline_actions()
+    {
+        var xaml = File.ReadAllText(FindRepositoryFile("src", "GestureClip.App", "ClipboardOverlayWindow.xaml"));
+        var codeBehind = ReadClipboardOverlaySources();
+        var pipelineViewModel = File.ReadAllText(FindRepositoryFile(
+            "src", "GestureClip.App", "ViewModels", "ClipboardOverlayViewModel.BatchPipeline.cs"));
+
+        Assert.Contains("BatchCleanCopyMenuItem", xaml);
+        Assert.Contains("Header=\"一键整理并复制（清洗+去重+JSON 格式化）\"", xaml);
+        Assert.Contains("BatchCleanExportMenuItem", xaml);
+        Assert.Contains("Header=\"一键整理并导出 Markdown（清洗+去重+JSON 格式化）\"", xaml);
+        Assert.Contains("BatchCleanCopyMenuItem_Click", codeBehind);
+        Assert.Contains("BatchCleanExportMenuItem_Click", codeBehind);
+        Assert.Contains("RunBatchCleanCopyAsync(GetSelectedItems())", codeBehind);
+        Assert.Contains("RunBatchCleanExportMarkdownAsync(GetSelectedItems())", codeBehind);
+        Assert.Contains("RunBatchCleanCopyAsync", pipelineViewModel);
+        Assert.Contains("RunBatchCleanExportMarkdownAsync", pipelineViewModel);
+        Assert.Contains("TryFormatJson", pipelineViewModel);
+        Assert.Contains("seenTexts.Add", pipelineViewModel);
+        Assert.Contains("一键整理并复制", File.ReadAllText(FindRepositoryFile("HELP.md")));
+        Assert.Contains("一键整理并复制", File.ReadAllText(FindRepositoryFile("README.md")));
+        Assert.Contains("一键整理并复制", File.ReadAllText(FindRepositoryFile("CHANGELOG.md")));
+        Assert.Contains("一键整理并复制", File.ReadAllText(FindRepositoryFile("docs", "OFFICE_WORKFLOW.md")));
+        Assert.Contains("一键整理并导出 Markdown", File.ReadAllText(FindRepositoryFile("HELP.md")));
+        Assert.Contains("一键整理并导出 Markdown", File.ReadAllText(FindRepositoryFile("README.md")));
+        Assert.Contains("一键整理并导出 Markdown", File.ReadAllText(FindRepositoryFile("CHANGELOG.md")));
+        Assert.Contains("一键整理并导出 Markdown", File.ReadAllText(FindRepositoryFile("docs", "OFFICE_WORKFLOW.md")));
+    }
 }

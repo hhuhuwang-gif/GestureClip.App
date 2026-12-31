@@ -48,6 +48,16 @@ public partial class ClipboardOverlayWindow
         await _viewModel.MergeSelectedAsNewItemAsync(GetSelectedItems());
     }
 
+    private async void BatchCleanCopyMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        await _viewModel.RunBatchCleanCopyAsync(GetSelectedItems());
+    }
+
+    private async void BatchCleanExportMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        await _viewModel.RunBatchCleanExportMarkdownAsync(GetSelectedItems());
+    }
+
     private async void CopyOcrTextMenuItem_Click(object sender, RoutedEventArgs e)
     {
         await _viewModel.CopySelectedOcrTextAsync(GetSelectedItems());

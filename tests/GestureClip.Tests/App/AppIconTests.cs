@@ -23,6 +23,36 @@ public sealed class AppIconTests
     }
 
     [Fact]
+    public void Taskbar_visible_windows_and_prompt_window_use_gestureclip_icon()
+    {
+        var projectPath = FindRepositoryFile("src", "GestureClip.App", "GestureClip.App.csproj");
+        var appDirectory = Path.GetDirectoryName(projectPath)!;
+        var missingIcon = new List<string>();
+        foreach (var file in Directory.GetFiles(appDirectory, "*.xaml", SearchOption.AllDirectories))
+        {
+            var xaml = File.ReadAllText(file);
+            if (!xaml.Contains("<Window", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (xaml.Contains("ShowInTaskbar=\"False\"", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (!xaml.Contains("Icon=\"Assets/GestureClip.ico\"", StringComparison.Ordinal))
+            {
+                missingIcon.Add(Path.GetFileName(file));
+            }
+        }
+
+        Assert.Empty(missingIcon);
+        var promptXaml = File.ReadAllText(Path.Combine(appDirectory, "ScrollScreenshotPromptWindow.xaml"));
+        Assert.Contains("Icon=\"Assets/GestureClip.ico\"", promptXaml);
+    }
+
+    [Fact]
     public void App_icon_png_matches_current_bear_clipboard_artwork()
     {
         var iconPngPath = FindRepositoryFile("src", "GestureClip.App", "Assets", "GestureClipIcon.png");

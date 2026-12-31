@@ -36,12 +36,15 @@ Use this checklist before publishing a build.
 
 ## Office Toolkit
 
-- Settings "本次更新" lists v0.6.54 features (OCR copy, merge selected, text diff, Markdown export, quick action favorites/recent/pinyin, startup and search performance).
+- Settings "本次更新" lists v0.6.55 features (long screenshot feedback, HiDPI screenshot scale, taskbar icons, off-thread settings construction, CSV/timestamp transforms, batch cleanup pipeline, large-history pinyin search).
 - Image rows show local OCR summary and context menu "复制图片中的文字（OCR）" copies text; disabled with hint when no OCR text.
 - Selecting at least two text rows enables "合并为新记录（按顺序，保留原记录）" and creates a new plain text record while keeping originals.
 - Selecting exactly two text rows opens the text diff window with line numbers, +/-, statistics and "复制差异结果".
 - "导出选中为 Markdown 汇总" writes a .md under %LOCALAPPDATA%\GestureClip\exports and copies the file to the clipboard.
 - Quick action panel supports ☆/★ favorite pinning, recent list (max 8) and pinyin initials search (qcsw -> 去除首尾空格).
+- Quick action search "CSV" exposes CSV <-> Markdown table transforms; "时间戳" exposes Unix timestamp conversion and invalid input fails with feedback.
+- Multi-select context menu offers "一键整理并复制（清洗+去重+JSON 格式化）" and "一键整理并导出 Markdown（清洗+去重+JSON 格式化）"; originals stay unchanged.
+- Large-history pinyin initials search uses the covering index while legacy rows without initials still match via runtime fallback.
 
 ## Screenshots
 
@@ -58,6 +61,10 @@ Use this checklist before publishing a build.
 - Window screenshot and long screenshot work from Settings and the tray.
 - Long screenshot automatic scroll failure shows Continue / Finish / Cancel; Cancel writes nothing and Finish keeps captured frames.
 - Limited windows (hardware accelerated, DRM, infinite scroll, dynamic content) show manual fallback guidance (Win + Shift + S / manual segments).
+- At 125% / 150% display scaling, screenshots are written at logical pixels (96 DPI) and display at on-screen size; 100% scaling output is unchanged.
+- Long screenshot completion shows a bottom-right toast (no focus steal, auto-dismiss, progress bar): success includes bottom / max-height reason, size, frames and copied state; failure shows retry guidance; cancel shows nothing.
+- Long screenshot toast appears from hotkey, gesture, tray, Settings and overlay entries; tray does not show a duplicate success balloon.
+- Text diff window and scroll screenshot prompt show the GestureClip icon in the taskbar, not the Windows default icon.
 
 ## Database Recovery
 

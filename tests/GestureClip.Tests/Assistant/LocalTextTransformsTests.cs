@@ -1,3 +1,4 @@
+using System.Globalization;
 using GestureClip.Features.Assistant;
 using Xunit;
 
@@ -242,6 +243,58 @@ public sealed class LocalTextTransformsTests
         Assert.Equal("2026-12-28", LocalTextTransforms.FormatDate(now));
         Assert.Equal("2026-12-28 09:05", LocalTextTransforms.FormatDateTime(now));
         Assert.Equal("1798419900", LocalTextTransforms.FormatUnixTimestamp(now));
+    }
+
+    [Fact]
+    public void Csv_converts_to_markdown_table_with_quoted_fields_commas_and_newlines()
+    {
+        const string csv = "姓名,备注,金额\r\n张三,\"含,逗号\",100\r\n\r\n李四,\"第一行\n第二行\",200\r\n\"王|五\",\"说\"\"你好\"\"\",300\r\n";
+        Assert.Equal(
+            "| 姓名 | 备注 | 金额 |\n| --- | --- | --- |\n| 张三 | 含,逗号 | 100 |\n| 李四 | 第一行<br>第二行 | 200 |\n| 王\\|五 | 说\"你好\" | 300 |",
+            LocalTextTransforms.CsvToMarkdownTable(csv));
+        Assert.Equal("", LocalTextTransforms.CsvToMarkdownTable(""));
+        Assert.Equal("", LocalTextTransforms.CsvToMarkdownTable(" , \n , "));
+    }
+
+    [Fact]
+    public void Markdown_table_converts_to_csv_with_minimal_quoting()
+    {
+        const string markdown = "| 姓名 | 备注 |\n| --- | :---: |\n| 张三 | 含,逗号 |\n| 李四 | 说\"你好\" |\n| 王 \\| 五 | 空 |";
+        Assert.Equal(
+            "姓名,备注\n张三,\"含,逗号\"\n李四,\"说\"\"你好\"\"\"\n王 | 五,空",
+            LocalTextTransforms.MarkdownTableToCsv(markdown));
+
+        const string csv = "姓名,金额\n张三,100\n李四,\"含,逗号\"";
+        Assert.Equal(csv, LocalTextTransforms.MarkdownTableToCsv(LocalTextTransforms.CsvToMarkdownTable(csv)));
+        Assert.Equal("", LocalTextTransforms.MarkdownTableToCsv("not a table"));
+        Assert.Equal("", LocalTextTransforms.MarkdownTableToCsv(""));
+    }
+
+    [Fact]
+    public void Unix_timestamp_converts_to_local_datetime_for_seconds_and_milliseconds()
+    {
+        const long seconds = 1798419900;
+        var expectedSeconds = DateTimeOffset.FromUnixTimeSeconds(seconds).ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+        Assert.True(LocalTextTransforms.TryUnixTimestampToLocalDateTime(" 1798419900 ", out var fromSeconds, out var errorClass));
+        Assert.Null(errorClass);
+        Assert.Equal(expectedSeconds, fromSeconds);
+
+        const long milliseconds = 1798419900500;
+        var expectedMillis = DateTimeOffset.FromUnixTimeMilliseconds(milliseconds).ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+        Assert.True(LocalTextTransforms.TryUnixTimestampToLocalDateTime("1798419900500", out var fromMillis, out errorClass));
+        Assert.Null(errorClass);
+        Assert.Equal(expectedMillis, fromMillis);
+
+        Assert.False(LocalTextTransforms.TryUnixTimestampToLocalDateTime("not-a-timestamp", out _, out errorClass));
+        Assert.Equal("invalid_timestamp", errorClass);
+        Assert.False(LocalTextTransforms.TryUnixTimestampToLocalDateTime("17984199001234", out _, out errorClass));
+        Assert.Equal("invalid_timestamp", errorClass);
+        Assert.False(LocalTextTransforms.TryUnixTimestampToLocalDateTime("123", out _, out errorClass));
+        Assert.Equal("invalid_timestamp", errorClass);
+        Assert.False(LocalTextTransforms.TryUnixTimestampToLocalDateTime("1798419900abc", out _, out errorClass));
+        Assert.Equal("invalid_timestamp", errorClass);
+        Assert.False(LocalTextTransforms.TryUnixTimestampToLocalDateTime("", out _, out errorClass));
+        Assert.Equal("invalid_timestamp", errorClass);
     }
 
     [Fact]

@@ -186,6 +186,12 @@
                         <MenuItem x:Name="MergeNewRecordMenuItem"
                                   Header="合并为新记录（按顺序，保留原记录）"
                                   Click="MergeNewRecordMenuItem_Click" />
+                        <MenuItem x:Name="BatchCleanCopyMenuItem"
+                                  Header="一键整理并复制（清洗+去重+JSON 格式化）"
+                                  Click="BatchCleanCopyMenuItem_Click" />
+                        <MenuItem x:Name="BatchCleanExportMenuItem"
+                                  Header="一键整理并导出 Markdown（清洗+去重+JSON 格式化）"
+                                  Click="BatchCleanExportMenuItem_Click" />
                         <MenuItem x:Name="CopyOcrTextMenuItem"
                                   Header="复制图片中的文字（OCR）"
                                   Click="CopyOcrTextMenuItem_Click"

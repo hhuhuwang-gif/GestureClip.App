@@ -52,6 +52,13 @@ public sealed class PinyinInitialMatcherTests
     }
 
     [Fact]
+    public void Combined_initials_skip_preview_segment_when_preview_is_text_prefix()
+    {
+        Assert.Equal("\u0001fpbx\u0001", PinyinInitialMatcher.BuildCombinedInitials("发票", "发票报销", null));
+        Assert.Equal("fp\u0001bx\u0001", PinyinInitialMatcher.BuildCombinedInitials("发票", "报销", null));
+    }
+
+    [Fact]
     public void Non_cjk_characters_have_no_initial()
     {
         Assert.Null(PinyinInitialMatcher.GetInitial('a'));

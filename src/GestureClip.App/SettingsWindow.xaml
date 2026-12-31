@@ -451,19 +451,19 @@
                                     ClipToBounds="True"
                                     HorizontalAlignment="Stretch"
                                     SnapsToDevicePixels="True">
-                                <Expander Header="本次更新 · v0.6.54 新功能" Style="{StaticResource SettingsUpdateExpanderStyle}">
+                                <Expander Header="本次更新 · v0.6.55 新功能" Style="{StaticResource SettingsUpdateExpanderStyle}">
                                     <StackPanel>
-                                    <TextBlock Text="🖼 图片 OCR 一键取字：剪贴板里的图片记录会显示本机识别的 OCR 摘要；右键「复制图片中的文字（OCR）」可复制识别文字，多选图片可合并复制。识别在本机完成，不上传。"
+                                    <TextBlock Text="📸 长截图完成反馈：设置 → 剪贴板 → 截图、热键、手势、托盘或覆盖层触发长截图后，右下角会弹出不抢焦点的完成提示（自动淡出、底部进度条、点击关闭）。成功时显示是否已到页面底部 / 达到最大高度、输出尺寸、帧数与「已复制到剪贴板」；失败时给出重试、手动分段或 Win + Shift + S 建议，主动取消不提示；托盘重复成功气泡已移除。"
                                                Style="{StaticResource MutedTextStyle}" FontSize="13" LineHeight="20" TextWrapping="Wrap" Margin="0,0,0,8" />
-                                    <TextBlock Text="🔀 多选合并与文本差异：多选至少两条文本记录 → 右键「合并为新记录（按顺序，保留原记录）」；多选恰好两条文本记录 → 右键「对比文本差异」打开本机对比窗口（新增/删除/相同统计与行号，可复制差异结果）。纯本机处理、不改动原记录。"
+                                    <TextBlock Text="🖥 高缩放截图与任务栏图标：125% / 150% 显示缩放下仍按物理像素采集，写入剪贴板前按系统缩放降采样为逻辑像素（96 DPI），粘贴到浏览器、聊天窗口保持屏幕实际大小，100% 缩放不变；「文本差异对比」与长截图提示窗口补齐应用图标。"
                                                Style="{StaticResource MutedTextStyle}" FontSize="13" LineHeight="20" TextWrapping="Wrap" Margin="0,0,0,8" />
-                                    <TextBlock Text="📝 导出 Markdown 汇总：多选记录 → 右键「导出选中为 Markdown 汇总」，合并生成一个 .md 文件（图片使用本机 OCR 文字），保存到本机 exports 目录并复制到剪贴板。"
+                                    <TextBlock Text="⚡ 启动更跟手：设置页维护数据改为后台线程读取后再回 UI 线程更新，ViewModel 构造内部耗时 241–369 ms → 66–86 ms，命令与加载时序不变。"
                                                Style="{StaticResource MutedTextStyle}" FontSize="13" LineHeight="20" TextWrapping="Wrap" Margin="0,0,0,8" />
-                                    <TextBlock Text="⭐ 快捷动作更好找：Ctrl + Shift + Q 面板中每个动作可点 ☆/★ 收藏并置顶；执行成功的动作自动进入「最近使用」（最多 8 条）；搜索支持拼音首字母（如 qcsw 命中「去除首尾空格」）。收藏与最近只存本机设置。"
+                                    <TextBlock Text="🔄 表格与时间戳本地转换：快捷动作搜索「CSV」「时间戳」新增「CSV 转 Markdown 表格」「Markdown 表格转 CSV」「时间戳转日期时间」，支持 RFC 4180 引号字段与 10/13 位 Unix 时间戳，非法输入提示失败，全程本机处理。"
                                                Style="{StaticResource MutedTextStyle}" FontSize="13" LineHeight="20" TextWrapping="Wrap" Margin="0,0,0,8" />
-                                    <TextBlock Text="📸 截图与滚动长截图：设置 → 剪贴板 → 截图 可触发「区域截图 / 窗口截图 / 滚动长截图」；区域截图框选后选区旁出现操作条（完成 Enter / 长截图 / 重选区域 / 窗口截图 / 取消），单击直接捕获窗口。长截图在白底稀疏文字页面不再误判为无位移，最长 16000 px、最多 30 帧，失败时仍可手动「继续 / 完成 / 取消」。"
+                                    <TextBlock Text="🧹 多选一键整理流水线：多选记录右键新增「一键整理并复制（清洗+去重+JSON 格式化）」与「一键整理并导出 Markdown（清洗+去重+JSON 格式化）」，自动清洗文本、格式化 JSON、去重并保留首次出现顺序，操作步数约 20 → 2 步。"
                                                Style="{StaticResource MutedTextStyle}" FontSize="13" LineHeight="20" TextWrapping="Wrap" Margin="0,0,0,8" />
-                                    <TextBlock Text="⚡ 速度更快：设置页维护数据改为后台读取，启动中位数由 2451 ms 降到 1697 ms（-30.8%）；大历史（10000 条文本 + 1000 张图片）拼音首搜中位数由 141.1 ms 降到 80.8 ms（-42.7%），纯本地、不上传。"
+                                    <TextBlock Text="🔎 大历史拼音搜索提速：新增拼音首字母覆盖索引（迁移 12）与旧数据运行时回退，10000 条文本 + 1000 张图片拼音首搜中位 298.4 → 28.7–33.8 ms，50000 + 5000 条 1359.3 → 161.5–178.1 ms，纯本地不上传。"
                                                Style="{StaticResource MutedTextStyle}" FontSize="13" LineHeight="20" TextWrapping="Wrap" />
                                 </StackPanel>
                                 </Expander>

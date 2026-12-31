@@ -358,17 +358,7 @@ public sealed class TrayIconService : IDisposable
     {
         try
         {
-            var result = await _screenshotService.CaptureLongAsync(CancellationToken.None);
-            if (result.Succeeded)
-            {
-                ShowWorkBearBalloon(
-                    "GestureClip",
-                    $"滚动长截图已复制到剪贴板：{result.Width}×{result.Height}，共 {result.FrameCount} 帧。");
-            }
-            else if (result.Reason != LongScreenshotEndReason.Cancelled)
-            {
-                ShowWorkBearBalloon("GestureClip", "滚动长截图未完成，请重试、改用手动分段截图或 Win + Shift + S 系统截图。");
-            }
+            await _screenshotService.CaptureLongAsync(CancellationToken.None);
         }
         catch (Exception ex)
         {

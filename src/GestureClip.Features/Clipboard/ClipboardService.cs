@@ -46,6 +46,7 @@ public sealed partial class ClipboardService : IClipboardService
     private CancellationTokenSource? _queueCancellation;
     private Task? _queueTask;
     private Task? _sensitiveClearTask;
+    private Task? _pinyinBackfillTask;
     private const int SensitiveAutoClearCheckIntervalSeconds = 60;
     private readonly bool _perfLogEnabled;
     private readonly object _usageSync = new();
@@ -115,6 +116,8 @@ public sealed partial class ClipboardService : IClipboardService
         _queueTask = Task.Run(() => ProcessClipboardQueueAsync(_queueCancellation.Token), CancellationToken.None);
         _sensitiveClearTask = Task.Run(
             () => ProcessSensitiveAutoClearAsync(_queueCancellation.Token), CancellationToken.None);
+        _pinyinBackfillTask = Task.Run(
+            () => BackfillPinyinInitialsAsync(_queueCancellation.Token), CancellationToken.None);
         _clipboardListener.ClipboardChanged += OnClipboardChanged;
         try
         {
@@ -174,11 +177,27 @@ public sealed partial class ClipboardService : IClipboardService
             }
         }
 
+        if (_pinyinBackfillTask is not null)
+        {
+            try
+            {
+                await _pinyinBackfillTask.WaitAsync(TimeSpan.FromSeconds(1), cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (TimeoutException)
+            {
+                _logger.LogWarning("Clipboard pinyin initials backfill did not stop within timeout.");
+            }
+        }
+
         _queueCancellation?.Dispose();
         _queueCancellation = null;
         _captureQueue = null;
         _queueTask = null;
         _sensitiveClearTask = null;
+        _pinyinBackfillTask = null;
         await FlushPendingUseCountsAsync(cancellationToken);
         _logger.LogInformation("Clipboard text history service stopped.");
     }

@@ -46,6 +46,9 @@ public sealed class BuiltInAssistantActionCatalog : IAssistantActionCatalog
     public const string TransposeTsvId = "text.transpose_tsv";
     public const string TsvToMarkdownId = "text.tsv_to_markdown";
     public const string MarkdownToTsvId = "text.markdown_to_tsv";
+    public const string CsvToMarkdownId = "text.csv_to_markdown";
+    public const string MarkdownToCsvId = "text.markdown_to_csv";
+    public const string UnixToDateTimeId = "text.unix_to_datetime";
     public const string InsertCurrentDateId = "insert.current_date";
     public const string InsertCurrentDateTimeId = "insert.current_datetime";
     public const string InsertUnixTimestampId = "insert.unix_timestamp";
@@ -95,6 +98,9 @@ public sealed class BuiltInAssistantActionCatalog : IAssistantActionCatalog
         new(TransposeTsvId, "表格转置（TSV）", "表格", "把从 Excel/表格复制的制表符分隔数据行列互换。", AssistantInputKind.ClipboardText, AssistantOutputKind.Clipboard, AssistantPrivacyLevel.LocalOnly),
         new(TsvToMarkdownId, "表格转 Markdown", "表格", "把制表符分隔数据转成 Markdown 表格，首行作为表头。", AssistantInputKind.ClipboardText, AssistantOutputKind.Clipboard, AssistantPrivacyLevel.LocalOnly),
         new(MarkdownToTsvId, "Markdown 表格转 TSV", "表格", "把 Markdown 表格转成制表符分隔数据，可直接粘贴到 Excel。", AssistantInputKind.ClipboardText, AssistantOutputKind.Clipboard, AssistantPrivacyLevel.LocalOnly),
+        new(CsvToMarkdownId, "CSV 转 Markdown 表格", "表格", "把逗号分隔数据（支持引号字段、引号内逗号/换行）转成 Markdown 表格，首行作为表头。", AssistantInputKind.ClipboardText, AssistantOutputKind.Clipboard, AssistantPrivacyLevel.LocalOnly),
+        new(MarkdownToCsvId, "Markdown 表格转 CSV", "表格", "把 Markdown 表格转成逗号分隔数据，按需给含逗号/引号/换行的字段加引号。", AssistantInputKind.ClipboardText, AssistantOutputKind.Clipboard, AssistantPrivacyLevel.LocalOnly),
+        new(UnixToDateTimeId, "时间戳转日期时间", "时间", "把 10 位秒或 13 位毫秒 Unix 时间戳转成本地 yyyy-MM-dd HH:mm:ss 日期时间。", AssistantInputKind.ClipboardText, AssistantOutputKind.Clipboard, AssistantPrivacyLevel.LocalOnly),
         new(InsertCurrentDateId, "插入当前日期", "插入", "复制今天的日期，格式 yyyy-MM-dd。", AssistantInputKind.None, AssistantOutputKind.Clipboard, AssistantPrivacyLevel.LocalOnly),
         new(InsertCurrentDateTimeId, "插入当前日期时间", "插入", "复制当前日期和时间，格式 yyyy-MM-dd HH:mm。", AssistantInputKind.None, AssistantOutputKind.Clipboard, AssistantPrivacyLevel.LocalOnly),
         new(InsertUnixTimestampId, "插入 Unix 时间戳", "插入", "复制当前 Unix 时间戳（秒）。", AssistantInputKind.None, AssistantOutputKind.Clipboard, AssistantPrivacyLevel.LocalOnly),

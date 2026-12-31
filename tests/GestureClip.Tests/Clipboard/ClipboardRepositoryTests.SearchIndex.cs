@@ -124,6 +124,87 @@ public sealed partial class ClipboardRepositoryTests
     }
 
     [Fact]
+    public async Task FindPinyinMatches_orders_pinned_then_activity_and_applies_filter()
+    {
+        using var database = await TestDatabase.CreateAsync();
+        var repository = new ClipboardRepository(database.ConnectionFactory);
+        var old = CreateItem("pinyin-old", "发送到微信", false, minutesAgo: 10);
+        var recent = CreateItem("pinyin-recent", "微信通知", false, minutesAgo: 1);
+        var pinned = CreateItem("pinyin-pinned", "微信置顶", true, minutesAgo: 20);
+        var image = CreateImageItem("pinyin-image", "image-full", "image-thumb", minutesAgo: 5) with
+        {
+            PreviewText = "图片", OcrText = "微信截图"
+        };
+        foreach (var item in new[] { old, recent, pinned, image })
+        {
+            await repository.InsertAsync(item, CancellationToken.None);
+        }
+
+        var all = await repository.FindPinyinMatchesAsync("WX", ClipboardContentFilter.All, CancellationToken.None);
+        Assert.Equal([pinned.Id, recent.Id, image.Id, old.Id], all);
+
+        var text = await repository.FindPinyinMatchesAsync("wx", ClipboardContentFilter.Text, CancellationToken.None);
+        Assert.Equal([pinned.Id, recent.Id, old.Id], text);
+
+        var images = await repository.FindPinyinMatchesAsync("wx", ClipboardContentFilter.Images, CancellationToken.None);
+        Assert.Equal(image.Id, Assert.Single(images!));
+    }
+
+    [Fact]
+    public async Task FindPinyinMatches_falls_back_to_legacy_null_rows_and_backfill_moves_them_to_index()
+    {
+        using var database = await TestDatabase.CreateAsync();
+        var repository = new ClipboardRepository(database.ConnectionFactory);
+        var legacy = CreateItem("pinyin-legacy", "发送到微信", false, minutesAgo: 2);
+        var existing = CreateItem("pinyin-existing", "支付宝", false, minutesAgo: 1);
+        await repository.InsertAsync(legacy, CancellationToken.None);
+        await repository.InsertAsync(existing, CancellationToken.None);
+        await using (var connection = await database.ConnectionFactory.OpenConnectionAsync(CancellationToken.None))
+        {
+            await connection.ExecuteAsync(
+                "UPDATE ClipboardItems SET PinyinInitials = NULL WHERE Id = @Id;",
+                new { Id = legacy.Id.ToString() });
+            await connection.ExecuteAsync(
+                "UPDATE ClipboardItems SET PinyinInitials = 'custom-value' WHERE Id = @Id;",
+                new { Id = existing.Id.ToString() });
+        }
+
+        var beforeBackfill = await repository.FindPinyinMatchesAsync(
+            "wx", ClipboardContentFilter.All, CancellationToken.None);
+        Assert.Equal([legacy.Id], beforeBackfill);
+
+        Assert.Equal(1, await repository.BackfillPinyinInitialsBatchAsync(10, CancellationToken.None));
+        Assert.Equal(0, await repository.BackfillPinyinInitialsBatchAsync(10, CancellationToken.None));
+
+        var afterBackfill = await repository.FindPinyinMatchesAsync(
+            "wx", ClipboardContentFilter.All, CancellationToken.None);
+        Assert.Equal([legacy.Id], afterBackfill);
+        await using var verify = await database.ConnectionFactory.OpenConnectionAsync(CancellationToken.None);
+        Assert.Equal(
+            "custom-value",
+            await verify.ExecuteScalarAsync<string>(
+                "SELECT PinyinInitials FROM ClipboardItems WHERE Id = @Id;",
+                new { Id = existing.Id.ToString() }));
+    }
+
+    [Fact]
+    public async Task FindPinyinMatches_finds_literal_after_capped_initials_window()
+    {
+        using var database = await TestDatabase.CreateAsync();
+        var repository = new ClipboardRepository(database.ConnectionFactory);
+        var longText = new string('发', 2100) + " xyz";
+        var item = CreateItem("pinyin-cap", longText, false, minutesAgo: 1);
+        await repository.InsertAsync(item, CancellationToken.None);
+
+        var matches = await repository.FindPinyinMatchesAsync(
+            "xyz", ClipboardContentFilter.All, CancellationToken.None);
+
+        Assert.Equal([item.Id], matches);
+        Assert.Empty((await repository.FindPinyinMatchesAsync(
+            "abc", ClipboardContentFilter.All, CancellationToken.None))!);
+    }
+
+    [Fact]
     public async Task GetDisplayItems_returns_all_matches_across_sql_parameter_batches()
     {
         const int itemCount = 905;

@@ -33,7 +33,7 @@ public sealed partial class SettingsViewModel
 
     public async Task RefreshClipboardStatsAsync()
     {
-        ClipboardItemCount = await _clipboardRepository.GetCountAsync(CancellationToken.None);
+        ClipboardItemCount = await Task.Run(() => _clipboardRepository.GetCountAsync(CancellationToken.None));
     }
 
 

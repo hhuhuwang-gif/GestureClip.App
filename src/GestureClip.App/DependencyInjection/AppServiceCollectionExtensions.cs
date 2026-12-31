@@ -21,6 +21,7 @@ public static class AppServiceCollectionExtensions
         services.AddSingleton<AppThemeService>();
         services.AddSingleton<IScreenshotRegionSelector, ScreenshotOverlaySelector>();
         services.AddSingleton<IScrollScreenshotPrompt, ScrollScreenshotPrompt>();
+        services.AddSingleton<ILongScreenshotFeedback, LongScreenshotFeedbackService>();
         services.AddSingleton<GestureClip.Core.Abstractions.IMacroCapture, GestureClip.Infrastructure.Macros.WindowsMacroCapture>();
         services.AddSingleton<GestureClip.Core.Abstractions.IMacroInputSink, GestureClip.Infrastructure.Macros.WindowsMacroInputSink>();
         services.AddSingleton<GestureClip.Infrastructure.Macros.MacroFileStore>();

@@ -23,9 +23,9 @@
 <p align="center">
   <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/latest"><strong>⬇ 下载最新版（Latest）</strong></a>
   ·
-  <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.54-beta/GestureClip-v0.6.54-beta-win-x64.zip"><strong>v0.6.54 Beta zip</strong></a>
+  <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.55-beta/GestureClip-v0.6.55-beta-win-x64.zip"><strong>v0.6.55 Beta zip</strong></a>
   ·
-  <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/tag/v0.6.54-beta">Release 说明</a>
+  <a href="https://github.com/hhuhuwang-gif/GestureClip.App/releases/tag/v0.6.55-beta">Release 说明</a>
   ·
   <a href="CHANGELOG.md">更新日志</a>
 </p>
@@ -37,7 +37,7 @@
 ## 目录
 
 - [30 秒上手](#30-秒上手)
-- [当前版本](#当前版本v0652-beta)
+- [当前版本](#当前版本v0655-beta)
 - [核心功能](#核心功能)
 - [数据与隐私](#数据与隐私)
 - [安装与更新](#安装与更新)
@@ -65,29 +65,29 @@
 
 ---
 
-## 当前版本：v0.6.54 Beta
+## 当前版本：v0.6.55 Beta
 
 | 资源 | 链接 |
 | --- | --- |
 | **推荐下载（Latest）** | [Releases / latest](https://github.com/hhuhuwang-gif/GestureClip.App/releases/latest) |
-| 安装包 | [GestureClip-Setup-v0.6.54-beta-win-x64.zip](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.54-beta/GestureClip-Setup-v0.6.54-beta-win-x64.zip) |
-| 便携包 | [GestureClip-v0.6.54-beta-win-x64.zip](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.54-beta/GestureClip-v0.6.54-beta-win-x64.zip) |
-| 校验文件 | [SHA256SUMS.txt](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.54-beta/SHA256SUMS.txt) |
+| 安装包 | [GestureClip-Setup-v0.6.55-beta-win-x64.zip](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.55-beta/GestureClip-Setup-v0.6.55-beta-win-x64.zip) |
+| 便携包 | [GestureClip-v0.6.55-beta-win-x64.zip](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.55-beta/GestureClip-v0.6.55-beta-win-x64.zip) |
+| 校验文件 | [SHA256SUMS.txt](https://github.com/hhuhuwang-gif/GestureClip.App/releases/download/v0.6.55-beta/SHA256SUMS.txt) |
 | 历史版本 | 旧版在 Releases 里标记为 **Pre-release**，默认请用 Latest |
 
-### 本版亮点（v0.6.54）
+### 本版亮点（v0.6.55）
 
-- **图片 OCR 一键取字**：剪贴板图片记录显示本机 OCR 文字摘要；右键「复制图片中的文字（OCR）」复制识别文字，多选图片可合并复制，纯本地识别不上传。
-- **多选合并为新剪贴板记录**：多选至少两条文本记录 → 右键「合并为新记录（按顺序，保留原记录）」，按顺序用换行合并成一条新的普通文本历史记录，原记录不变。
-- **文本差异对比**：多选恰好两条文本记录 → 右键「对比文本差异」，在本机窗口按行显示新增/删除/相同与行号及统计，可一键「复制差异结果」；每侧上限 2000 行或 20 万字符。
-- **导出 Markdown 汇总**：多选记录 → 右键「导出选中为 Markdown 汇总」，生成 `.md`（图片使用本机 OCR 文字），保存到本机 `exports` 目录并复制到剪贴板。
-- **快捷动作收藏、最近使用与拼音搜索**：快捷动作面板每个动作可点 ☆/★ 收藏并置顶；执行成功的动作自动进入「最近使用」（最多 8 条）；搜索支持拼音首字母（如 `qcsw` 命中「去除首尾空格」）。收藏与最近只存本机设置。
-- **启动与大历史提速**：设置页维护数据改为后台读取，启动中位 2451→1697 ms（-30.8%）；大历史（10000 条文本 + 1000 张图片）拼音首搜中位 141.1→80.8 ms（-42.7%），P95 162.6→113.6 ms。
-- **截图选区操作条与长截图修复**：区域截图框选后显示操作条（完成 Enter / 长截图 / 重选区域 / 窗口截图 / 取消）；滚动长截图在白底稀疏文字页面不再误判为“无位移”。
+- **长截图完成反馈**：长截图结束后右下角弹出不抢焦点的完成提示（置顶、自动淡出、底部进度条），成功时显示是否已到页面底部 / 达到最大高度、输出尺寸、帧数与「已复制到剪贴板」；失败时给出重试、手动分段或 `Win + Shift + S` 建议，主动取消不提示；热键、手势、托盘、设置页与覆盖层入口统一生效，托盘重复气泡已移除。
+- **高缩放显示下截图不再被放大**：125% / 150% 显示缩放下仍按物理像素采集，写入剪贴板前按系统缩放（`GetDpiForSystem()/96`）高质量降采样为逻辑像素（96 DPI），粘贴到浏览器、聊天窗口保持屏幕实际大小；100% 缩放输出原图不变。
+- **修复任务栏默认图标**：「文本差异对比」与长截图滚动提示窗口补齐应用图标，任务栏不再显示 Windows 默认图标。
+- **启动构造去阻塞**：设置页维护数据改为后台线程读取后再回 UI 线程更新，ViewModel 构造内部耗时 241–369 ms → 66–86 ms，命令与加载时序不变。
+- **表格与时间戳本地转换**：快捷动作新增「CSV 转 Markdown 表格」「Markdown 表格转 CSV」「时间戳转日期时间」，支持 RFC 4180 引号字段与 10/13 位时间戳，纯本机处理。
+- **多选一键整理流水线**：多选记录右键新增「一键整理并复制（清洗+去重+JSON 格式化）」与「一键整理并导出 Markdown（清洗+去重+JSON 格式化）」，操作步数（选中后）约 20 → 2 步。
+- **大历史拼音搜索数量级提速**：新增拼音首字母覆盖索引（迁移 12）与旧数据运行时回退；10k 文本 + 1k 图片首搜中位 298.4 → 28.7–33.8 ms，50k + 5k 1359.3 → 161.5–178.1 ms。
 
-v0.6.53 引入的区域/窗口/滚动长截图、数据库异常提示、图片缩略图修复、设置页可访问性与隐私/文档一致性全部保留。
+v0.6.54 引入的图片 OCR 取字、多选合并/文本差异、Markdown 汇总、快捷动作收藏与最近使用、拼音首字母搜索与启动/搜索提速全部保留。
 
-详见 [v0.6.54 Release 说明](docs/github-release-v0.6.54-beta.md)。
+详见 [v0.6.55 Release 说明](docs/github-release-v0.6.55-beta.md)。
 
 ### 延续功能（v0.6.45）
 
@@ -140,6 +140,8 @@ v0.6.53 引入的区域/窗口/滚动长截图、数据库异常提示、图片�
 - **多选合并为新记录**：多选至少两条文本记录，右键「合并为新记录（按顺序，保留原记录）」按顺序用换行生成一条新的普通文本历史记录，原记录不变，可继续编辑、置顶、收藏或导出；只支持文本、本机处理
 - **文本差异对比**：多选恰好两条文本记录，右键「对比文本差异（恰好两条文本）」，打开本机差异窗口按行查看新增/删除/相同内容与行号，并统计行数；可「复制差异结果」到剪贴板。只读对比、不修改原记录、不上传
 - **多选导出 Markdown 汇总**：多选几条文本或图片记录，右键「导出选中为 Markdown 汇总」，生成一个本机 `.md` 文件（按所选顺序包含时间、来源、文本内容或图片 OCR 文字），同时把文件复制到剪贴板，可直接粘贴到文件夹/邮件；整理会议纪要、资料摘录不用再逐条导出
+- **一键整理并复制 / 导出 Markdown**：多选记录右键「一键整理并复制（清洗+去重+JSON 格式化）」或「一键整理并导出 Markdown（清洗+去重+JSON 格式化）」，自动清洗行尾空白与多余空行、把有效 JSON 格式化为缩进文本、按整理后内容去重并保留首次出现顺序；复制版合并成一段进剪贴板，导出版生成单个 `.md` 并复制文件，图片使用清洗后的本机 OCR 文字；只读原记录、纯本机处理
+- **CSV ↔ Markdown 表格与时间戳转日期时间**：快捷动作面板新增「CSV 转 Markdown 表格」（支持引号字段、引号内逗号/换行）、「Markdown 表格转 CSV」（按需加引号）与「时间戳转日期时间」（10 位秒/13 位毫秒 → 本地 `yyyy-MM-dd HH:mm:ss`，非法输入提示失败）；搜索「CSV」「时间戳」即可找到，纯本机处理、不上传
 - 可暂停记录；数据在本机 SQLite
 
 ![紧凑剪贴板历史，选中项右侧显示快捷操作](docs/images/clipboard-history.png)
@@ -264,7 +266,7 @@ v0.6.37 起历史再复制会统一写成纯文本；也可用「复制为纯文
 程序会分别提示网络错误与 SHA-256 完整性错误；网络不可用时仍可到 [Latest](https://github.com/hhuhuwang-gif/GestureClip.App/releases/latest) 手动下载。
 
 **为什么 GitHub 上还有很多旧版本？**  
-历史包仍保留下载；已标为 Pre-release。日常请只用 **Latest = v0.6.54 Beta**。
+历史包仍保留下载；已标为 Pre-release。日常请只用 **Latest = v0.6.55 Beta**。
 
 ---
 

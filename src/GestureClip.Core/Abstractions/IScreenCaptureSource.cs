@@ -20,6 +20,11 @@ public interface IScreenCaptureSource
         return null;
     }
 
+    /// <summary>
+    /// Physical pixels per logical (96-DPI) pixel in captured PNGs. 1.0 when display scaling is 100%.
+    /// </summary>
+    double GetCaptureScaleFactor() => 1.0;
+
     ScreenshotRect? FindWindowAtCursor();
 
     /// <summary>

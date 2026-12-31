@@ -929,6 +929,43 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
+    public async Task Construct_loads_settings_data_off_constructing_thread()
+    {
+        var constructingThreadId = Environment.CurrentManagedThreadId;
+        var workerLevel = new FakeWorkerLevelService();
+        var repository = new FakeClipboardRepository();
+        var blacklist = new FakeAppBlacklistService();
+        var smartPaste = new FakeAppSmartPasteRuleService();
+        var diagnostics = new FakeDiagnosticsService();
+        CreateViewModel(
+            workerLevel: workerLevel,
+            repository: repository,
+            blacklistService: blacklist,
+            smartPasteRuleService: smartPaste,
+            diagnosticsService: diagnostics);
+
+        // Check synchronously right after construction: work must not have run on the constructing
+        // thread. Do not compare after awaiting, because the test thread itself is a pool thread and
+        // may be reused to run the queued work after it yields.
+        int?[] idsAtConstruction =
+        [
+            workerLevel.SnapshotThreadId,
+            repository.CountThreadId,
+            blacklist.GetAllThreadId,
+            smartPaste.GetAllThreadId,
+            diagnostics.SnapshotThreadId
+        ];
+        Assert.DoesNotContain(constructingThreadId, idsAtConstruction.Where(id => id.HasValue).Select(id => id!.Value));
+
+        await WaitForAsync(() =>
+            workerLevel.SnapshotThreadId is not null &&
+            repository.CountThreadId is not null &&
+            blacklist.GetAllThreadId is not null &&
+            smartPaste.GetAllThreadId is not null &&
+            diagnostics.SnapshotThreadId is not null);
+    }
+
+    [Fact]
     public async Task Maintenance_commands_are_mutually_exclusive_and_busy_flag_resets()
     {
         var gate = new TaskCompletionSource<DatabaseMaintenanceResult>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -1071,7 +1108,10 @@ public sealed class SettingsViewModelTests
         FakeAppLifecycleService? lifecycle = null,
         FakeClipboardBackupService? clipboardBackup = null,
         FakeDatabaseMaintenanceService? databaseMaintenance = null,
-        FakeScreenshotService? screenshotService = null)
+        FakeScreenshotService? screenshotService = null,
+        FakeAppBlacklistService? blacklistService = null,
+        FakeAppSmartPasteRuleService? smartPasteRuleService = null,
+        FakeDiagnosticsService? diagnosticsService = null)
     {
         settings ??= new FakeSettingsService();
         return new SettingsViewModel(
@@ -1082,11 +1122,11 @@ public sealed class SettingsViewModelTests
             new FakeGestureSettingsProvider(),
             new FakeFeatureToggleService(),
             hotkey ?? new FakeGlobalHotkeyService(),
-            new FakeAppBlacklistService(),
-            new FakeAppSmartPasteRuleService(),
+            blacklistService ?? new FakeAppBlacklistService(),
+            smartPasteRuleService ?? new FakeAppSmartPasteRuleService(),
             new FakeForegroundAppService(),
             new FakeStartupService(),
-            new FakeDiagnosticsService(),
+            diagnosticsService ?? new FakeDiagnosticsService(),
             clipboardService ?? new FakeClipboardService(),
             new FakeClipboardWriter(),
             repository ?? new FakeClipboardRepository(),
@@ -1154,8 +1194,11 @@ public sealed class SettingsViewModelTests
 
     private sealed class FakeWorkerLevelService : IWorkerLevelService
     {
+        public int? SnapshotThreadId { get; private set; }
+
         public Task<Core.WorkerLevel.WorkerLevelSnapshot> GetSnapshotAsync(CancellationToken cancellationToken)
         {
+            SnapshotThreadId ??= Environment.CurrentManagedThreadId;
             return Task.FromResult(new Core.WorkerLevel.WorkerLevelSnapshot(
                 128,
                 10,
@@ -1186,7 +1229,14 @@ public sealed class SettingsViewModelTests
         public int ClearUnpinnedCount { get; private set; }
         public (int MaxItems, int RetentionDays)? LastCleanup { get; private set; }
 
-        public Task<int> GetCountAsync(CancellationToken cancellationToken) => Task.FromResult(Count);
+        public int? CountThreadId { get; private set; }
+
+        public Task<int> GetCountAsync(CancellationToken cancellationToken)
+        {
+            CountThreadId ??= Environment.CurrentManagedThreadId;
+            return Task.FromResult(Count);
+        }
+
         public Task<int> ClearAllAsync(CancellationToken cancellationToken)
         {
             ClearAllCount++;
@@ -1318,8 +1368,13 @@ public sealed class SettingsViewModelTests
 
     private sealed class FakeAppSmartPasteRuleService : IAppSmartPasteRuleService
     {
-        public Task<IReadOnlyList<AppSmartPasteRule>> GetAllAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<AppSmartPasteRule>>([]);
+        public int? GetAllThreadId { get; private set; }
+
+        public Task<IReadOnlyList<AppSmartPasteRule>> GetAllAsync(CancellationToken cancellationToken = default)
+        {
+            GetAllThreadId ??= Environment.CurrentManagedThreadId;
+            return Task.FromResult<IReadOnlyList<AppSmartPasteRule>>([]);
+        }
 
         public Task SetAsync(string processName, string strategy, string? note = null, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
@@ -1339,7 +1394,13 @@ public sealed class SettingsViewModelTests
 
     private sealed class FakeAppBlacklistService : IAppBlacklistService
     {
-        public Task<IReadOnlyList<AppBlacklistItem>> GetAllAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<AppBlacklistItem>>([]);
+        public int? GetAllThreadId { get; private set; }
+
+        public Task<IReadOnlyList<AppBlacklistItem>> GetAllAsync(CancellationToken cancellationToken)
+        {
+            GetAllThreadId ??= Environment.CurrentManagedThreadId;
+            return Task.FromResult<IReadOnlyList<AppBlacklistItem>>([]);
+        }
         public Task AddAsync(string processName, bool blockClipboard, bool blockGesture, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task DeleteAsync(Guid id, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task UpdateAsync(Guid id, bool blockClipboard, bool blockGesture, CancellationToken cancellationToken) => Task.CompletedTask;
@@ -1360,8 +1421,11 @@ public sealed class SettingsViewModelTests
 
     private sealed class FakeDiagnosticsService : IDiagnosticsService
     {
+        public int? SnapshotThreadId { get; private set; }
+
         public Task<DiagnosticsSnapshot> GetSnapshotAsync(CancellationToken cancellationToken)
         {
+            SnapshotThreadId ??= Environment.CurrentManagedThreadId;
             return Task.FromResult(new DiagnosticsSnapshot("1.0", "app.exe", "db", "logs", false, true, true, "hotkey", "hook", null, null, null, null));
         }
 

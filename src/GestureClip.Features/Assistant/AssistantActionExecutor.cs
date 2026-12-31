@@ -367,6 +367,20 @@ public sealed class AssistantActionExecutor : IAssistantActionExecutor
             case BuiltInAssistantActionCatalog.MarkdownToTsvId:
                 output = LocalTextTransforms.MarkdownTableToTabSeparated(input);
                 return true;
+            case BuiltInAssistantActionCatalog.CsvToMarkdownId:
+                output = LocalTextTransforms.CsvToMarkdownTable(input);
+                return true;
+            case BuiltInAssistantActionCatalog.MarkdownToCsvId:
+                output = LocalTextTransforms.MarkdownTableToCsv(input);
+                return true;
+            case BuiltInAssistantActionCatalog.UnixToDateTimeId:
+                if (!LocalTextTransforms.TryUnixTimestampToLocalDateTime(input, out output, out errorClass))
+                {
+                    errorMessage = "不是有效的 Unix 时间戳（支持 10 位秒或 13 位毫秒）。";
+                    return false;
+                }
+
+                return true;
             default:
                 errorClass = "unknown_action";
                 errorMessage = "找不到这个动作。";

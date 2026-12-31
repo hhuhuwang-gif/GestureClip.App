@@ -848,6 +848,199 @@ public static partial class LocalTextTransforms
         return builder.ToString();
     }
 
+    /// <summary>Convert RFC 4180 CSV (quoted fields, embedded commas/newlines) into a Markdown table; first row is the header.</summary>
+    public static string CsvToMarkdownTable(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return input;
+        }
+
+        var rows = ParseCsvRows(input)
+            .Where(row => row.Any(cell => cell.Trim().Length > 0))
+            .Select(row => row.Select(cell => cell.Trim()
+                .Replace("\r\n", "<br>", StringComparison.Ordinal)
+                .Replace('\r', ' ')
+                .Replace("\n", "<br>", StringComparison.Ordinal)).ToArray())
+            .ToArray();
+        if (rows.Length == 0)
+        {
+            return "";
+        }
+
+        var columns = rows.Max(row => row.Length);
+        var builder = new StringBuilder(input.Length * 2);
+        AppendMarkdownRow(builder, rows[0], columns);
+        builder.Append('\n').Append('|');
+        for (var column = 0; column < columns; column++)
+        {
+            builder.Append(" --- |");
+        }
+
+        for (var row = 1; row < rows.Length; row++)
+        {
+            builder.Append('\n');
+            AppendMarkdownRow(builder, rows[row], columns);
+        }
+
+        return builder.ToString();
+    }
+
+    /// <summary>Convert a Markdown table into RFC 4180 CSV (fields quoted only when needed).</summary>
+    public static string MarkdownTableToCsv(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return input;
+        }
+
+        var builder = new StringBuilder(input.Length);
+        foreach (var raw in SplitLines(input))
+        {
+            var line = raw.Trim();
+            if (line.Length == 0 || !line.Contains('|'))
+            {
+                continue;
+            }
+
+            var cells = SplitMarkdownRow(line);
+            if (cells.All(IsTableSeparatorCell))
+            {
+                continue;
+            }
+
+            if (builder.Length > 0)
+            {
+                builder.Append('\n');
+            }
+
+            for (var index = 0; index < cells.Length; index++)
+            {
+                if (index > 0)
+                {
+                    builder.Append(',');
+                }
+
+                builder.Append(EscapeCsvField(cells[index]));
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    /// <summary>Convert a Unix timestamp (10-digit seconds or 13-digit milliseconds) into local yyyy-MM-dd HH:mm:ss.</summary>
+    public static bool TryUnixTimestampToLocalDateTime(string input, out string output, out string? errorClass)
+    {
+        output = string.Empty;
+        errorClass = null;
+        var trimmed = input.Trim();
+        if (trimmed.Length is not (10 or 13) || trimmed.Any(ch => ch is < '0' or > '9'))
+        {
+            errorClass = "invalid_timestamp";
+            return false;
+        }
+
+        if (!long.TryParse(trimmed, NumberStyles.None, CultureInfo.InvariantCulture, out var value))
+        {
+            errorClass = "invalid_timestamp";
+            return false;
+        }
+
+        // Every non-negative 10-digit (seconds) or 13-digit (milliseconds) value fits DateTimeOffset's range (max year 2286).
+        var utc = trimmed.Length == 10
+            ? DateTimeOffset.FromUnixTimeSeconds(value)
+            : DateTimeOffset.FromUnixTimeMilliseconds(value);
+        output = utc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+        return true;
+    }
+
+    private static List<string[]> ParseCsvRows(string input)
+    {
+        var rows = new List<string[]>();
+        var fields = new List<string>();
+        var field = new StringBuilder();
+        var inQuotes = false;
+
+        void EndField()
+        {
+            fields.Add(field.ToString());
+            field.Clear();
+        }
+
+        void EndRow()
+        {
+            EndField();
+            rows.Add(fields.ToArray());
+            fields.Clear();
+        }
+
+        for (var index = 0; index < input.Length; index++)
+        {
+            var ch = input[index];
+            if (inQuotes)
+            {
+                if (ch == '"')
+                {
+                    if (index + 1 < input.Length && input[index + 1] == '"')
+                    {
+                        field.Append('"');
+                        index++;
+                    }
+                    else
+                    {
+                        inQuotes = false;
+                    }
+                }
+                else
+                {
+                    field.Append(ch);
+                }
+
+                continue;
+            }
+
+            if (ch == '"' && field.Length == 0)
+            {
+                inQuotes = true;
+            }
+            else if (ch == ',')
+            {
+                EndField();
+            }
+            else if (ch == '\r' || ch == '\n')
+            {
+                if (ch == '\r' && index + 1 < input.Length && input[index + 1] == '\n')
+                {
+                    index++;
+                }
+
+                EndRow();
+            }
+            else
+            {
+                field.Append(ch);
+            }
+        }
+
+        if (inQuotes || field.Length > 0 || fields.Count > 0)
+        {
+            EndRow();
+        }
+
+        return rows;
+    }
+
+    private static string EscapeCsvField(string cell)
+    {
+        cell = cell.Replace("\r\n", "\n").Replace('\r', '\n');
+        if (cell.IndexOfAny([',', '"', '\n']) < 0)
+        {
+            return cell;
+        }
+
+        return "\"" + cell.Replace("\"", "\"\"") + "\"";
+    }
+
     private static bool IsTableSeparatorCell(string cell)
     {
         var inner = cell.Trim(':');
